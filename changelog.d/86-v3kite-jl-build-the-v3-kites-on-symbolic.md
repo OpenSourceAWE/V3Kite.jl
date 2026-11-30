@@ -4,6 +4,7 @@
 - BREAKING: `set_steering!` and `set_depower!` set the tapes of a structure, or of a model's run once `init!` has built it. `tape_segment` returns the tape's index.
 - BREAKING: `update_sys_struct_from_data!` sets the brake, steering and depower on the structure, which the next fresh `reinit!` takes into the run.
 - BREAKING: `start_from_state!(sam, path)` drops its structure argument. `load_settled_struct` returns the structure placed in the settled pose and its transforms, `(sys, transforms)`, and takes no `set`; a model of it starts there at rest.
+- BREAKING: A model holds its own copy of the structure it is built from, so `create_v3_model` and `build_v3_model` return the model alone and its structure is `sam.definition`. `build_replay_sys_struct` is `build_replay_model` and returns the model alone.
 - BREAKING: Transforms and a run's settings are the model's, and placing and turning a kite is KiteGeometry's `place!` and `reposition!`. KiteGeometry's `load_authoring` replaces `load_sys_struct_from_yaml`, which V3Kite no longer exports; `load_v3_authoring` loads a geometry file with the kite settings' wing type, and `v3_model` builds a model with their aero mode and backend.
 - BREAKING: A model takes its VSM settings: `build_settling_struct` returns `(sys, transforms, set, vsm_set)`, and `v3_vsm_settings(project, geometry_file)` gives a project's settings with its wing read from that aero geometry.
 - BREAKING: Works with KiteUtils 0.14, where azimuth is anti-clockwise seen from above. `calc_azimuth_east` and a logged azimuth are positive towards the north: a kite due north reads +90°. `calc_turn_rate`'s frame-transport term is `χ̇ + φ̇·sin(β)` for that azimuth. The circle and zenith examples steer and plot with the new sign.
@@ -12,3 +13,4 @@
 - `set_damping_per_stiffness!` on a structure sets the segments' `damping_per_stiffness`, which the model turns into their damping; on a model after `init!` it sets the run's damping directly.
 - `plot_body_frame_local` draws in a frame with the KCU as origin.
 - The wing rows of the structure geometry files, and the beam geometry the Surfplan adapter writes, name a wing's dynamics `dynamics_type`, the column KiteGeometry reads, instead of `type`.
+- A settled state's cache name carries the SymbolicAWEModels version, so a release that lays out a log differently re-settles instead of failing to restore an old state.

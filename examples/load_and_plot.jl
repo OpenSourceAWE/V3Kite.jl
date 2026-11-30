@@ -85,8 +85,8 @@ function load_log_and_system(; log_name)
 
     settings = Settings("system_psm.yaml")
     settings.l_tether = Float64(lt)
-    sam, sys = create_v3_model("system_psm.yaml"; settings)
-    apply_geom_adjustments!(sys, V3GeomAdjustConfig(
+    sam = create_v3_model("system_psm.yaml"; settings)
+    apply_geom_adjustments!(sam.definition, V3GeomAdjustConfig(
         reduce_te=true))
 
     log_file, log_dir, log_path = resolve_log_file(

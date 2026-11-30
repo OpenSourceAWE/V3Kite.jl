@@ -246,7 +246,7 @@ function run_physics_replay(h5_path;
         set.l_tether = tether_len
         set.profile_law = 0
 
-        sam, _ = build_replay_sys_struct(set, kite_set, source_struc, vsm_set)
+        sam = build_replay_model(set, kite_set, source_struc, vsm_set)
         settle_log = nothing
     end
     set = sam.set

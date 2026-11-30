@@ -748,18 +748,15 @@ function find_frame_syslog_idxs(syslog, frame_csvs)
 end
 
 """
-    build_replay_sys_struct(set, kite_set, source_struc,
-        vsm_set) -> (sam, sys_struct)
+    build_replay_model(set, kite_set, source_struc, vsm_set) -> SymbolicAWEModel
 
-Build a fresh `SymbolicAWEModel` and `SystemDefinition`
-without running settling — load the YAML, apply geometry
-adjustments, place it at `set.l_tether`, and call `init!`.
-The `settle: false` path of `flight_replay.jl`, and what
-`flight_replay_plots.jl` draws a saved syslog on. Everything
-the model is built from comes from `kite_set`, so a plot cannot
-be drawn against a different one than the replay flew.
+Build and `init!` a fresh model without running settling: load the YAML, apply
+geometry adjustments and place it at `set.l_tether`. The `settle: false` path of
+`flight_replay.jl`, and what `flight_replay_plots.jl` draws a saved syslog on.
+Everything the model is built from comes from `kite_set`, so a plot cannot be drawn
+against a different one than the replay flew.
 """
-function build_replay_sys_struct(set, kite_set, source_struc, vsm_set)
+function build_replay_model(set, kite_set, source_struc, vsm_set)
     sys, transforms = load_v3_authoring(source_struc, kite_set; set)
     apply_geom_adjustments!(sys, kite_set.geom)
     place_at_tether_length!(sys, transforms, set.l_tether)
@@ -770,7 +767,7 @@ function build_replay_sys_struct(set, kite_set, source_struc, vsm_set)
             remake=false, remake_vsm=true,
             analytic_jacobian=kite_set.analytic_jacobian)
     end
-    return sam, sys
+    return sam
 end
 
 """

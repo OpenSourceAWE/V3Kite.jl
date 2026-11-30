@@ -56,7 +56,8 @@ set_data_path(v3_data_path())
 kite_set = load_kite(PROJECT)
 struc_yaml = basename(struc_geometry_path(PROJECT))
 
-sam, sys = create_v3_model(PROJECT; kite_set)
+sam = create_v3_model(PROJECT; kite_set)
+sys = sam.definition
 
 set_depower!(sys, DEPOWER, STEERING, kite_set.geom)
 set_steering!(sys, STEERING, kite_set.geom)

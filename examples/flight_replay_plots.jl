@@ -338,8 +338,8 @@ source_struc = struc_geometry_path(PROJECT; data_path)
 source_aero = aero_geometry_path(PROJECT; data_path,
     aero_mode = resolve_aero_mode(kite_set))
 vsm_set = v3_vsm_settings(PROJECT, source_aero; data_path)
-sam, _ = build_replay_sys_struct(set, kite_set, source_struc, vsm_set)
-data_sam, _ = build_replay_sys_struct(set, kite_set, source_struc, vsm_set)
+sam = build_replay_model(set, kite_set, source_struc, vsm_set)
+data_sam = build_replay_model(set, kite_set, source_struc, vsm_set)
 
 plots = create_replay_plots(;
     sam, data_sam,

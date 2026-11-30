@@ -131,7 +131,7 @@ export save_and_load_log
 export create_heading_pid, create_winch_pid
 export report_performance
 export build_replay_name, replay_log_names
-export find_frame_syslog_idxs, build_replay_sys_struct
+export find_frame_syslog_idxs, build_replay_model
 
 # Simulation exports
 export V3KiteConfig, create_v3_model, build_v3_model, v3_data_path

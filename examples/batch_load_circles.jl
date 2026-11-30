@@ -48,8 +48,8 @@ end
 function build_sam(; tether_length=150.0)
     settings = Settings("system_psm.yaml")
     settings.l_tether = tether_length
-    sam, definition = create_v3_model("system_psm.yaml"; settings)
-    apply_geom_adjustments!(definition, V3GeomAdjustConfig(reduce_te=true))
+    sam = create_v3_model("system_psm.yaml"; settings)
+    apply_geom_adjustments!(sam.definition, V3GeomAdjustConfig(reduce_te=true))
     return sam
 end
 
@@ -222,7 +222,7 @@ function compute_ekf_yaw_and_rate(sl_in, sam; eps=1e-12)
     (isempty(sam.definition.wings) || length(sl.X) < n ||
      length(sl.Y) < n || length(sl.Z) < n) &&
         return nothing
-    kite_idx = sam.topology.slots.wings[1]
+    kite_idx = sam.topology.slots.bodies[sam.topology.wing_bodies[1]]
     yaw = Vector{Float64}(undef, n)
     @inbounds for k in 1:n
         pos = SVector{3}(sl.X[k][kite_idx],

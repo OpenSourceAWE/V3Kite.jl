@@ -198,13 +198,14 @@ end
 
 """
     create_v3_model(project::String; data_path=nothing, kite_set=nothing,
-                    settings=nothing) -> (sam, sys)
+                    settings=nothing) -> SymbolicAWEModel
 
 Build the `SymbolicAWEModel` a project file describes: its geometry from the
 `structural_geometry:`, `aero_geometry:` and `vsm_settings:` keys, its flight
 condition from `sim_settings:`, and how the model is assembled from
 `kite_settings:` (pass `kite_set` to override that file), whose material the
-structure carries before the model is built.
+structure carries before the model is built. The model's structure is
+`sam.definition`.
 
 `data_path` holds the data directory the project file and everything it points
 at are read from, and becomes the active data path. Pass `settings` to override
@@ -243,7 +244,7 @@ function create_v3_model(project::String; data_path=nothing, kite_set=nothing,
     place_at_tether_length!(sys, transforms, set.l_tether)
     apply_kite_material!(sys, kite_set)
 
-    return v3_model(set, sys, kite_set; transforms, vsm_set), sys
+    return v3_model(set, sys, kite_set; transforms, vsm_set)
 end
 
 """
@@ -288,12 +289,11 @@ end
 """
     build_v3_model(project; data_path=nothing, remake_model=nothing,
                    remake_settled_state=nothing, kite_set=nothing,
-                   settle=nothing) -> (sam, sys)
+                   settle=nothing) -> SymbolicAWEModel
 
-Bring up the model a project file describes, ready to step, and return it with its
-structure `sys`. Both `remake` flags default to the project's `remake_model` /
-`remake_settled_state`; they are independent caches, the serialized equations and the
-settled geometry.
+Bring up the model a project file describes, ready to step. Both `remake` flags
+default to the project's `remake_model` / `remake_settled_state`; they are independent
+caches, the serialized equations and the settled geometry.
 
 `init_mode: settle` runs power-zone settling at the flight condition of the
 project's `sim_settings:`, starting from the kite's `init_state` when it has one.
@@ -320,10 +320,10 @@ function build_v3_model(project; data_path=nothing, remake_model=nothing,
         isnothing(kite_set.init_state) &&
             error("init_mode is :relaxed_state but no init_state is set in " *
                   "the kite_settings of $project")
-        sam, sys = create_v3_model(project; data_path, kite_set)
-        set_depower!(sys, set.depower / 100.0, 0.0, kite_set.geom)
-        set_steering!(sys, 0.0, kite_set.geom)
-        sys.winches[1].brake = kite_set.brake
+        sam = create_v3_model(project; data_path, kite_set)
+        set_depower!(sam.definition, set.depower / 100.0, 0.0, kite_set.geom)
+        set_steering!(sam.definition, 0.0, kite_set.geom)
+        sam.definition.winches[1].brake = kite_set.brake
         # without this, init!'s model binary lands in data_path, unswept by bin/delete_cache_files
         with_model_cache(default_cache_path(data_path)) do
             SymbolicAWEModels.init!(sam; remake=remake_model,
@@ -335,7 +335,7 @@ function build_v3_model(project; data_path=nothing, remake_model=nothing,
             error("No relaxed state at $state_path; run " *
                   "examples/relax_bridle.jl for this geometry first")
         @info "Started from the relaxed state" state_path
-        return sam, sys
+        return sam
     end
 
     isnothing(settle) && (settle = load_settle(project; data_path, kite_set))
@@ -352,5 +352,5 @@ function build_v3_model(project; data_path=nothing, remake_model=nothing,
         data_path, remake_model, remake_settled_state)
     failed && error("Settling failed for $project")
     set_run_value!(sam, :winches, 1, :brake, kite_set.brake)
-    return sam, sam.definition
+    return sam
 end

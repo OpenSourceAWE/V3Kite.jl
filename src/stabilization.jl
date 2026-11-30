@@ -136,7 +136,8 @@ because a state logged for one has the wrong number of points for
 another, and the course hold enters it because a state settled onto a
 held heading points somewhere else than one settled onto a held course.
 All three are left out at their default so that files written before the
-key knew about them keep being found.
+key knew about them keep being found. The name also carries the
+SymbolicAWEModels version, which lays out the log.
 """
 function settled_state_path(config::V3SettleConfig, init_row;
                             data_path=nothing, cache_path=nothing)
@@ -203,7 +204,8 @@ function settled_state_path(config::V3SettleConfig, init_row;
     struc_tag == DEFAULT_STRUC_TAG || (suffix *= "_$(struc_tag)")
     config.course_correction_mode === :course ||
         (suffix *= "_hold$(config.course_correction_mode)")
-    return short_cache_path(joinpath(cache_path, "settled_$(suffix).arrow"))
+    return short_cache_path(joinpath(cache_path,
+        "settled_saw$(pkgversion(SymbolicAWEModels))_$(suffix).arrow"))
 end
 
 """
@@ -247,7 +249,7 @@ Reset `sam`'s integrator from its current state, reusing the solver
 `init!` built it with. `SymbolicAWEModels.reinit!` takes that solver as a required
 argument, and a bare `FBDF()` differentiates forward, which makes the monolith
 backend compile its right-hand side a second time at `ForwardDiff.Dual`.
-`lin_vsm=false` skips the cold VSM solve it otherwise runs, for a caller that
+`lin_vsm=false` skips the VSM solve it otherwise runs, for a caller that
 steps the model straight afterwards and so refreshes the aero warm-started.
 """
 reinit_integrator!(sam; prn=true, lin_vsm=true) =
@@ -373,7 +375,7 @@ function load_settled_struct(config::V3SettleConfig, init_row;
     apply_settled_state!(sam, config, path) ||
         error("No settled state at $path; run settle_wing first")
     set_design_pose!(sam)
-    return sys, transforms
+    return sam.definition, sam.transforms
 end
 
 """
@@ -852,9 +854,9 @@ function build_settling_struct(config::V3SettleConfig;
 end
 
 """
-Set up a settling model: settings, VSM, sys struct, damping,
+Set up a settling model: settings, VSM, structure, damping,
 geometry adjustments, SAM creation, init, and lock tether.
-Returns `(sam, sys, gc)`.
+Returns `(sam, gc)`.
 """
 function setup_settling_model(config::V3SettleConfig;
         data_path, source_struc, source_aero, cache_path=nothing)
@@ -874,11 +876,11 @@ function setup_settling_model(config::V3SettleConfig;
 
     @info "Settling PARTICLE_DYNAMICS wing" config.num_steps config.dt total_time=config.num_steps * config.dt
 
-    for winch in sys.winches
+    for winch in sam.definition.winches
         winch.brake = true
     end
 
-    return sam, sys, gc
+    return sam, gc
 end
 
 """Run power-zone settling initialized from flight data."""
@@ -889,8 +891,9 @@ function run_power_zone_settling!(config::V3SettleConfig;
         init_row)
     isnothing(cache_path) && (cache_path = default_cache_path(data_path))
     isnothing(log_path) && (log_path = cache_path)
-    sam, sys, gc = setup_settling_model(config;
+    sam, gc = setup_settling_model(config;
         data_path, source_struc, source_aero, cache_path)
+    sys = sam.definition
 
     if !isnothing(config.kite_set.init_state)
         state_path = project_file(config.project, config.kite_set.init_state;
@@ -963,7 +966,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
                 reinit_integrator!(sam; prn=false)
             catch failure
                 failure isa VortexStepMethod.SolveFailure || rethrow()
-                # A power-zone state has no fixed point the cold solve can
+                # A power-zone state has no fixed point the solve can
                 # reach; the `sim_step!` below refreshes the aero warm-started.
                 reinit_integrator!(sam; prn=false, lin_vsm=false)
             end
@@ -1004,15 +1007,6 @@ function run_power_zone_settling!(config::V3SettleConfig;
             old_heading = transform.heading
             transform.heading = wrap_to_pi(old_heading + delta_heading)
 
-            # reposition! does not rotate vel_w
-            base_pos = run_value(sam, :points, transform.base_point, :pos_w)
-            k = normalize(wing(:pos_w) - base_pos)
-            set_run_value!(sam, :wings, 1, :vel_w,
-                           KiteGeometry.rotate_v_around_k(wing(:vel_w), k, delta_heading))
-            for i in transform.points
-                set_run_value!(sam, :points, i, :vel_w, KiteGeometry.rotate_v_around_k(
-                    run_value(sam, :points, i, :vel_w), k, delta_heading))
-            end
 
             if show_progress &&
                should_report(step, config.num_steps) &&

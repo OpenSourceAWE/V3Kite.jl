@@ -359,7 +359,6 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
     end
 
     @testset "Relaxed State Keeps The Orientation It Was Saved With" begin
-        # The tracked relaxed states predate the frame metadata of KiteUtils 0.13.
         for name in ("relaxed_struc_geometry_dp20", "relaxed_struc_geometry_beam_dp20")
             path = joinpath(v3_data_path(), "$name.arrow")
             table = V3Kite.KiteUtils.Arrow.Table(path)
@@ -409,7 +408,8 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
     end
 
     @testset "Beam Wing Loads Its Tubes" begin
-        sam, sys = create_v3_model("system_beam.yaml")
+        sam = create_v3_model("system_beam.yaml")
+        sys = sam.definition
         @test length(sys.tubes) == 21
         @test count(point -> !isnothing(point.tube), sys.points) == 150
         @test all(tube -> isapprox(tube.model.shear_coeff, TUBE_SHEAR_COEFF;
