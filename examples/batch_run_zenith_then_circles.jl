@@ -25,7 +25,6 @@ using SymbolicAWEModels
 using KiteUtils: wind_vec_from_angles
 using GLMakie
 using LinearAlgebra
-using DiscretePIDs
 using Dates
 
 # =============================================================================
@@ -35,8 +34,8 @@ using Dates
 """
     run_zenith_circles(; kwargs...) -> (syslog, sam, azimuth_setpoint)
 
-Run a two-phase v3 kite simulation: zenith azimuth hold
-followed by circular flight.
+Run a two-phase v3 kite simulation on a braked winch: zenith
+azimuth hold followed by circular flight.
 """
 function run_zenith_circles(;
         sim_time_zenith = 10.0, fps_zenith = 1,
@@ -47,7 +46,6 @@ function run_zenith_circles(;
         max_us_zenith = 0.1, us = 0.1,
         v_wind = 15.4, v_wind_base = 15.0,
         heading_p = 0.0, heading_i = 0.1, heading_d = 0.0,
-        winch_p = 1000.0, winch_i = 100.0, winch_d = 50.0,
         target_azimuth = 0.0,
         tether_length = 150.0, elevation = nothing,
         g_earth = 9.81,
@@ -129,6 +127,9 @@ function run_zenith_circles(;
 
     azimuth_setpoint = Float64[target_azimuth]
 
+    sys.winches[1].brake = true
+    sys.winches[1].set_value = 0.0
+
     # Phase 1: Zenith hold
     sim_start = time()
 
@@ -143,16 +144,6 @@ function run_zenith_circles(;
             Td = heading_d > 0 ? heading_d : false,
             dt = dt_z, umin = -abs(max_steering),
             umax = abs(max_steering)
-        )
-
-        # Winch PID
-        nominal_tether_length = sys.tethers[1].len
-        init_winch_torque!(sys)
-        winch_pid = create_winch_pid(;
-            K = winch_p,
-            Ti = winch_i > 0 ? winch_p / winch_i : false,
-            Td = winch_d > 0 ? winch_d / winch_p : false,
-            dt = dt_z
         )
 
         for step in 1:n_z
@@ -171,15 +162,9 @@ function run_zenith_circles(;
             sys.segments[V3_STEERING_RIGHT_IDX].l0 =
                 nom_right - steer_ctrl
 
-            # Winch PID
-            tl = sys.tethers[1].len
-            wf = winch_pid(nominal_tether_length, tl, 0.0)
-            wt = force_to_torque(wf, sys)
-            sys.winches[1].set_value = -wt
-
             if !sim_step!(
                     sam;
-                    set_values = [-wt], dt = dt_z, vsm_interval = VSM_INTERVAL
+                    set_values = [0.0], dt = dt_z, vsm_interval = VSM_INTERVAL
                 )
                 @error "Zenith phase failed" step
                 break
@@ -193,9 +178,6 @@ function run_zenith_circles(;
     # Phase 2: Circular flight
     if n_c > 0
         @info "Circular phase" n_c dt_c
-
-        sys.winches[1].brake = true
-        sys.winches[1].set_value = 0.0
 
         steer_change = V3_STEERING_GAIN * us
         vw_change = v_wind - v_wind_base

@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- `examples/batch_run_zenith_then_circles.jl` brakes the winch during the zenith hold too, so the tether keeps its length and the run reaches the circle phase; the length PID it replaced reeled the tether out and the aerodynamic solve stopped converging. Its `winch_p`, `winch_i` and `winch_d` keywords are gone.
+- `examples/batch_load_circles.jl` reads the kite settings from the V3Kite data folder and takes the reference area from the wing's projected area, so it runs to the end. `examples/flight_replay.jl` takes the same projected area when `wing_drag_coeff` is set.
 - `load_flight_data` skips entries of the `ekf_output` and `flight_data` groups that
   are not datasets instead of failing on them.
 - `get_row_at_distance` no longer boxes its index inside the field generator.
