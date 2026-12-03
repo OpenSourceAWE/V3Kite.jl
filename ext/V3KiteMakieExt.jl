@@ -170,7 +170,9 @@ end
 World positions `positions_w` [m], by default every point of the run `sam`, in the
 wing's body frame of `sam` with the KCU (point 1) as origin.
 """
-function kcu_body_positions(sam, positions_w=SymbolicAWEModels.run_positions(sam))
+function kcu_body_positions(sam, positions_w=run_value.(Ref(sam), :points,
+                                                       eachindex(sam.definition.points),
+                                                       :pos_w))
     R_w_b = V3Kite.calc_R_b_w(sam)'
     kcu = run_value(sam, :points, 1, :pos_w)
     return [R_w_b * (pos_w - kcu) for pos_w in positions_w]
