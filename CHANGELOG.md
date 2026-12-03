@@ -4,6 +4,8 @@
 
 ### Changed
 
+- BREAKING: the plotting extension loads with `using MakieControlPlots` instead of
+  `using GLMakie`, as in SymbolicAWEModels; V3Kite no longer lists GLMakie.
 - `bin/run_julia` starts Julia with the root project (`--project`) again, no longer
   with `--project=examples`; `menu()`, `menu2()` and the example scripts activate the
   examples project themselves. `--project` is now the first Julia argument, before the

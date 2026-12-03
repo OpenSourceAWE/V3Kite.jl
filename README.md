@@ -178,7 +178,7 @@ gravity term `c3 · sin(ψ) · cos(β)` fixed and fits only `c1`
 
 ## Visualization Extension
 
-When GLMakie is loaded, extra plotters become available, e.g.:
+With `using MakieControlPlots`, extra plotters become available, e.g.:
 
 ```julia
 plot_body_frame_local(sys_struct; dir=:front)

@@ -4,12 +4,12 @@
 """
 V3Kite Makie Extension
 
-Provides visualization functions for V3 kite simulation results when GLMakie is available.
+Visualization functions for V3 kite simulation results, loaded with MakieControlPlots.
 """
 module V3KiteMakieExt
 
 using V3Kite
-using GLMakie
+using MakieControlPlots.Makie
 using LinearAlgebra
 using LaTeXStrings
 import V3Kite: SymbolicAWEModels

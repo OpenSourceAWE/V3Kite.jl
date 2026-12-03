@@ -175,7 +175,7 @@ export SurfplanAdapter, V3BeamTopology, V3_ADAPTER_FRAME_OFFSET
 export surfplan_to_struc, read_adapter_geometry, AdapterGeometry
 export apply_comer_bending!, apply_bridle_material!, beam_joint_radii
 
-# Extension exports (provided by V3KiteMakieExt when GLMakie is loaded)
+# Extension exports (provided by V3KiteMakieExt when MakieControlPlots is loaded)
 export plot_body_frame_local, plot_twist_dist
 export plot_photogrammetry
 export plot_yaw_rate_vs_steering, plot_turn_rate_vs_time
@@ -187,40 +187,36 @@ export record_2d_panels
 """
     plot_body_frame_local(sys_structs; kwargs...)
 
-Plot wing points in 2D body frame. Requires GLMakie to be loaded.
+Plot wing points in 2D body frame.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_body_frame_local end
 
 """
     plot_twist_dist(sys_structs; kwargs...)
 
-Plot twist distribution along the span. Requires GLMakie.
+Plot twist distribution along the span.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_twist_dist end
 
 """
     plot_photogrammetry(points, groups; dir, kwargs...)
 
-Plot photogrammetry points in 2D. Requires GLMakie.
+Plot photogrammetry points in 2D.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_photogrammetry end
 
 """
     plot_yaw_rate_vs_steering(syslogs; source, kwargs...)
 
-Scatter plot of |turn rate| vs |u_s * v_a|. Requires GLMakie.
+Scatter plot of |turn rate| vs |u_s * v_a|.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_yaw_rate_vs_steering end
 
@@ -229,10 +225,8 @@ function plot_yaw_rate_vs_steering end
 
 Time-series plot of frame-transport-corrected turn rate, with
 one or more `sources` (`:heading` and/or `:course`) per log.
-Requires GLMakie.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_turn_rate_vs_time end
 
@@ -240,20 +234,17 @@ function plot_turn_rate_vs_time end
     plot_wind_compare(syslog; kwargs...)
 
 Plot EKF vs lidar wind components (x, y, z) over time.
-Requires GLMakie.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_wind_compare end
 
 """
     plot_replay(syss, logs; tape_lengths, suffixes, size)
 
-Custom time-series plot for V3 kite replay data. Requires GLMakie.
+Custom time-series plot for V3 kite replay data.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_replay end
 
@@ -261,10 +252,9 @@ function plot_replay end
     plot_sphere_trajectory(logs; radius, colors, labels, kwargs...)
 
 Plot kite trajectories on a unit sphere with body-frame axes
-at final positions. Requires GLMakie.
+at final positions.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_sphere_trajectory end
 
@@ -272,10 +262,9 @@ function plot_sphere_trajectory end
     plot_2d_trajectory(logs; kwargs...)
 
 Plot kite y vs z position colored by a gradient quantity
-(`:vel` or `:steering`). Requires GLMakie/CairoMakie.
+(`:vel` or `:steering`).
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_2d_trajectory end
 
@@ -283,10 +272,9 @@ function plot_2d_trajectory end
     plot_2d_panels(logs; tapes, labels, kwargs...)
 
 Time-series panel plot (steering, winch force, v_app, etc.)
-split from `plot_2d_trajectory`. Requires GLMakie/CairoMakie.
+split from `plot_2d_trajectory`.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function plot_2d_panels end
 
@@ -296,10 +284,9 @@ function plot_2d_panels end
 Animate the 2D y-z trajectory as a growing velocity-colored
 trail and write it to a video/GIF file (format from the
 extension, e.g. `.gif`, `.mp4`). The 2D analogue of
-`SymbolicAWEModels.record`. Requires GLMakie.
+`SymbolicAWEModels.record`.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function record_2d_trajectory end
 
@@ -308,10 +295,9 @@ function record_2d_trajectory end
 
 Animate the 2D time-series panels with a sweeping time cursor and
 write it to a video/GIF file. Builds the panels via
-`plot_2d_panels`. Requires GLMakie.
+`plot_2d_panels`.
 
-This function is provided by the V3KiteMakieExt extension.
-Load GLMakie before using: `using GLMakie`
+Provided by the V3KiteMakieExt extension, which `using MakieControlPlots` loads.
 """
 function record_2d_panels end
 
