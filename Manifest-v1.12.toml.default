@@ -2,7 +2,7 @@
 
 julia_version = "1.12.7"
 manifest_format = "2.0"
-project_hash = "ed0c2e09070ea350c852f0837679e5ea4284758f"
+project_hash = "4c49ffa740a09fa548065d194fd4b556efd2cf23"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -3402,10 +3402,10 @@ deps = ["AtmosphericModels", "CSV", "DataFrames", "Dates", "DiscretePIDs", "HDF5
 path = "."
 uuid = "4caac9c8-c726-438f-ab10-3553e918eab1"
 version = "2.0.0"
-weakdeps = ["GLMakie"]
+weakdeps = ["MakieControlPlots"]
 
     [deps.V3Kite.extensions]
-    V3KiteMakieExt = "GLMakie"
+    V3KiteMakieExt = "MakieControlPlots"
 
 [[deps.VortexStepMethod]]
 deps = ["Arrow", "Colors", "DefaultApplication", "DelimitedFiles", "DifferentiationInterface", "FiniteDiff", "ForwardDiff", "Interpolations", "LaTeXStrings", "LinearAlgebra", "Logging", "Measures", "NPZ", "NonlinearSolve", "Parameters", "Pkg", "PreallocationTools", "PrecompileTools", "Printf", "RecursiveArrayTools", "SciMLBase", "Serialization", "StaticArrays", "Statistics", "StructMapping", "Timers", "Xfoil", "YAML"]
