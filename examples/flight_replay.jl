@@ -25,7 +25,7 @@ if Base.active_project() != joinpath(@__DIR__, "Project.toml")
 end
 
 using V3Kite
-using V3Kite: reinit_integrator!
+using V3Kite: reinit_integrator!, set_unstretched_length!
 using LinearAlgebra
 using LazyArtifacts
 using OrdinaryDiffEqBDF
