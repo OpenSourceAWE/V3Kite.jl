@@ -415,7 +415,7 @@ function run_physics_replay(h5_path;
                 end
             end
             for i in (18, 19)
-                f = points[i].aero_force_b[2]
+                f = run_value(sam, :points, i, :aero_force_b)[2]
                 if f > 0.0
                     @warn "Aero y-force positive" point=i force=round(f, digits=2)
                 end
