@@ -143,7 +143,7 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         path_dir = V3Kite.settled_state_path(cfg_dir, init_row; cache_path="c")
         path_cont = V3Kite.settled_state_path(cfg_cont, init_row; cache_path="c")
         @test path_dir != path_cont
-        @test occursin("_aerocont", path_cont)
+        @test occursin("_aeroContinuousAero", path_cont)
         @test !occursin("_aero", path_dir)
         @test endswith(path_dir, ".arrow")
 

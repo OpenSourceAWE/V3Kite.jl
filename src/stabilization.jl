@@ -195,10 +195,8 @@ function settled_state_path(config::V3SettleConfig, init_row;
     scale = kite_set.beam_joint_damping_scale
     scale == 1.0 || (suffix *= "_jd$(num_tag(scale))")
     aero_mode = resolve_aero_mode(config.kite_set)
-    if !isnothing(aero_mode)
-        aero_tag = SymbolicAWEModels.aero_mode_tag(aero_mode)
-        aero_tag == DEFAULT_AERO_TAG || (suffix *= "_aero$(aero_tag)")
-    end
+    aero_name = isnothing(aero_mode) ? :AeroDirect : aero_mode_name(aero_mode)
+    aero_name === :AeroDirect || (suffix *= "_aero$(aero_name)")
     struc_tag = splitext(basename(
         project_entry(config.project, "structural_geometry"; data_path)))[1]
     struc_tag == DEFAULT_STRUC_TAG || (suffix *= "_$(struc_tag)")

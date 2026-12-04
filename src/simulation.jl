@@ -19,16 +19,15 @@ v3_model_name(kite_set) = kite_set.wing_type == SymbolicAWEModels.RIGID_DYNAMICS
     V3_RIGID_DYNAMICS_MODEL_NAME : V3_MODEL_NAME
 
 """
-Aero-mode tag left out of the settled-geometry cache key, so files written
-before the key knew about aerodynamics keep being found. See
-[`settled_state_path`](@ref).
+    aero_mode_name(mode::AeroSpec) -> Symbol
+
+The name of the aero mode `mode` selects, as in `:AeroDirect`.
 """
-const DEFAULT_AERO_TAG = SymbolicAWEModels.aero_mode_tag(
-    SymbolicAWEModels.AeroDirect())
+aero_mode_name(::SymbolicAWEModels.AeroSpec{M}) where {M} = nameof(M)
 
 """
-Source-geometry tag left out of the settled-state cache key, for the same reason
-[`DEFAULT_AERO_TAG`](@ref) is. See [`settled_state_path`](@ref).
+Source-geometry tag left out of the settled-state cache key, as the default aero
+mode is. See [`settled_state_path`](@ref).
 """
 const DEFAULT_STRUC_TAG = "struc_geometry"
 
