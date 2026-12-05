@@ -53,7 +53,8 @@ jobs:
           JULIA_PKG_PRECOMPILE_AUTO: 0
         run: |
           julia --project=examples -e 'using Pkg; Pkg.resolve()'
-          julia --project=examples examples/v3beam_aero_geometry.jl
+          # julia-runtest's flag, so the tests reuse the packages this precompiles
+          julia --project=examples --check-bounds=yes examples/v3beam_aero_geometry.jl
 
       - uses: julia-actions/julia-runtest@v1
         with:
