@@ -33,6 +33,9 @@ UnPack = "3a884ed6-31ef-47d7-9d2a-63182c4928ed"
 VortexStepMethod = "ed3cd733-9f0f-46a9-93e0-89b8d4998dd9"
 YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
 
+[sources]
+SymbolicAWEModels = {url = "https://github.com/OpenSourceAWE/SymbolicAWEModels.jl", rev = "agent/465-symbolicawemodels-one-definition-of-whic"}
+
 [weakdeps]
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 
@@ -43,7 +46,7 @@ V3KiteMakieExt = "GLMakie"
 AtmosphericModels = "0.3.8"
 HDF5 = "0.17.2"
 KitePodModels = "0.4.0"
-KiteUtils = "0.13"
+KiteUtils = "0.14"
 LaTeXStrings = "1.4.0"
 ModelingToolkit = "11.26.5"
 ModelingToolkitBase = "1.40.0"
