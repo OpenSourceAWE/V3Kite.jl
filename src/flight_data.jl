@@ -333,12 +333,9 @@ function update_sys_struct_from_data!(sam, row;
 
     sam.set.wind_vec = KiteUtils.MVec3(row.wind_vec)
 
-    data_pos = [row.x, row.y, row.z]
     R_b_w = calc_R_b_w(sam)
 
-    transform.elevation = KiteUtils.calc_elevation(data_pos)
-    transform.azimuth = KiteUtils.azimuth_east(data_pos)
-    transform.heading = row.heading
+    aim_transform!(transform, row)
     SymbolicAWEModels.reposition!(sam, [transform])
 
     # apply vel with optional extra velocity in body x
@@ -363,8 +360,21 @@ function update_sys_struct_from_data!(sam, row;
     end
 
     sys.winches[1].brake = true
-    set_steering!(sys, row.steering, config; min_l0=0.01)
-    set_depower!(sys, row.depower, 0.0, config)
+    set_controls!(sys, row.steering, row.depower, config)
+end
+
+"""
+    aim_transform!(transform, row; heading=row.heading)
+
+Point `transform` at the elevation and azimuth of the row's position `x, y, z` [m], at
+`heading` [rad].
+"""
+function aim_transform!(transform, row; heading=row.heading)
+    data_pos = [row.x, row.y, row.z]
+    transform.elevation = KiteUtils.calc_elevation(data_pos)
+    transform.azimuth = KiteUtils.azimuth_east(data_pos)
+    transform.heading = heading
+    return transform
 end
 
 const LIDAR_HEIGHTS = (40, 60, 80, 100, 120, 140, 160, 180,

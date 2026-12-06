@@ -43,15 +43,6 @@ function euler_to_quaternion(roll, pitch, yaw)
     return q
 end
 
-function calc_heading_from_rotation(R_b_w, pos_w)
-    e_x = R_b_w[:, 1]
-    # Tangential sphere frame (same as scalar_eqs.jl)
-    z = normalize(pos_w)
-    y = normalize([-pos_w[2], pos_w[1], 0.0])
-    x = cross(y, z)
-    return atan(dot(e_x, y), dot(e_x, x))
-end
-
 """
     calc_csv_heading(roll, pitch, yaw, pos_w)
 
@@ -64,7 +55,7 @@ function calc_csv_heading(roll, pitch, yaw, pos_w)
     quat = euler_to_quaternion(roll, pitch, yaw)
     R = SymbolicAWEModels.quaternion_to_rotation_matrix(
         quat)
-    return wrap_to_pi(calc_heading_from_rotation(R, pos_w) + π)
+    return wrap_to_pi(SymbolicAWEModels.calc_heading(R, pos_w) + π)
 end
 
 """

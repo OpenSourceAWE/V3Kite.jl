@@ -228,6 +228,15 @@ end
         @test all(i -> all(iszero, damping(i)), tether_pts)
     end
 
+    @testset "A Settled Model Holds The Tapes And Pose It Settled At" begin
+        @test get_depower(s.sam.definition, s.gc) ≈ DEPOWER_SETPOINT
+        @test get_steering(s.sam.definition, s.gc) ≈ 0.0 atol=1e-12
+        position(i) = run_value(s.sam, :points, i, :pos_w)
+        settled = position.(eachindex(s.sam.definition.points))
+        V3Kite.SymbolicAWEModels.reposition!(s.sam)
+        @test maximum(norm.(position.(eachindex(settled)) .- settled)) < 1e-9
+    end
+
     l0 = unstretched_length(s)
     # The winch length loop is the caller's now; one per model.
     lhc = length_hold_controller(s)

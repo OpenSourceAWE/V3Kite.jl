@@ -14,3 +14,6 @@
 - `plot_body_frame_local` draws in a frame with the KCU as origin.
 - The wing rows of the structure geometry files, and the beam geometry the Surfplan adapter writes, name a wing's dynamics `dynamics_type`, the column KiteGeometry reads, instead of `type`.
 - A settled state's cache name carries the SymbolicAWEModels version, so a release that lays out a log differently re-settles instead of failing to restore an old state.
+
+### Fixed
+- `settle_wing` and `load_settled_struct` hand back a structure carrying the depower and steering tapes, the geometry adjustments and the first transform that settling ended on, so `reposition!` or a fresh `reinit!` keeps the settled wing instead of moving it back to the geometry file's pose and tapes.

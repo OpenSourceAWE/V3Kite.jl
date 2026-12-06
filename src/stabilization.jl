@@ -148,14 +148,11 @@ function settled_state_path(config::V3SettleConfig, init_row;
         gc.depower_reduction : 0.0
     st_reduction = gc.reduce_steering ?
         gc.steering_reduction : 0.0
-    dp_norm = isnothing(config.end_depower) ?
-        init_row.depower : config.end_depower / 100.0
-    st_norm = init_row.steering
     depower_tape = depower_percentage_to_length(
-        dp_norm * 100.0;
+        settled_depower(config, init_row) * 100.0;
         l0_base=V3_DEPOWER_L0_BASE - dp_reduction)
     L_left, L_right = steering_percentage_to_lengths(
-        st_norm * 100.0;
+        init_row.steering * 100.0;
         l0_base=V3_STEERING_L0_BASE - st_reduction)
     tip_red = gc.reduce_tip ? gc.tip_reduction : 0.0
     te_f = gc.reduce_te ? gc.te_frac : 1.0
@@ -337,16 +334,32 @@ apply_settled_damping!(sys, config::V3SettleConfig) = apply_decayed_damping!(
     sys, config, max(0.0, 1.0 - config.num_steps / config.decay_steps))
 
 """
-    apply_settled_state!(sam, config, path) -> Bool
+    settled_depower(config, init_row) -> Float64
 
-Restore the settled state at `path` into the run `sam` and re-apply the settled
-damping to its definition. Returns `false` when the file is missing or
-unreadable, so the caller can fall back to the source geometry rather than crash.
+Relative depower the settling of `config` at `init_row` ends on: `config.end_depower`
+[%] where a ramp to it is set, else the row's.
 """
-function apply_settled_state!(sam, config::V3SettleConfig, path)
+settled_depower(config::V3SettleConfig, init_row) =
+    isnothing(config.start_depower) || isnothing(config.end_depower) ?
+        init_row.depower : config.end_depower / 100.0
+
+"""
+    apply_settled_state!(sam, config, init_row, path) -> Bool
+
+Restore the state settled at `init_row` from `path` into the run `sam`, and give its
+definition the tapes, first transform and damping that settling ended on, so a
+`reposition!` or a fresh `reinit!` keeps the settled wing. Returns `false` when the file
+is missing or unreadable, so the caller can fall back to the source geometry rather
+than crash.
+"""
+function apply_settled_state!(sam, config::V3SettleConfig, init_row, path)
     settled = read_state_log(path)
     isnothing(settled) && return false
     update_from_sysstate!(sam, settled)
+    set_controls!(sam.definition, init_row.steering, settled_depower(config, init_row),
+                  config.kite_set.geom)
+    heading = SymbolicAWEModels.calc_heading(sam)[1]
+    aim_transform!(sam.transforms[1], init_row; heading)
     apply_settled_damping!(sam.definition, config)
     return true
 end
@@ -370,7 +383,7 @@ function load_settled_struct(config::V3SettleConfig, init_row;
         source_aero = aero_geometry_path(config.project; data_path,
             aero_mode = resolve_aero_mode(config.kite_set)))
     sam = v3_model(set, sys, config.kite_set; transforms, vsm_set)
-    apply_settled_state!(sam, config, path) ||
+    apply_settled_state!(sam, config, init_row, path) ||
         error("No settled state at $path; run settle_wing first")
     set_design_pose!(sam)
     return sam.definition, sam.transforms
@@ -720,8 +733,7 @@ function settle_wing(config::V3SettleConfig, init_row;
     data_path = project_data_path(config.project, data_path)
     isnothing(cache_path) && (cache_path = default_cache_path(data_path))
 
-    gc = config.kite_set.geom
-    gc.tether_length = config.tether_length
+    config.kite_set.geom.tether_length = config.tether_length
 
     cache_path != data_path && mkpath(cache_path)
     dest_struc = settled_state_path(
@@ -777,11 +789,8 @@ function settle_wing(config::V3SettleConfig, init_row;
         @info "Loading settled state" dest_struc
         sys, transforms, _, vsm_set = build_settling_struct(config;
             data_path, source_struc, source_aero)
-        # Tape rest lengths are parameters, not state, so the log does not carry
-        # them; the rebuilt structure needs them applied as settling did.
-        apply_geom_adjustments!(sys, gc)
         sam = v3_model(set, sys, config.kite_set; transforms, vsm_set)
-        apply_settled_state!(sam, config, dest_struc) || (sam = nothing)
+        apply_settled_state!(sam, config, init_row, dest_struc) || (sam = nothing)
     end
 
     if isnothing(sam)
@@ -807,8 +816,8 @@ end
     build_settling_struct(config; data_path, source_struc, source_aero)
 
 Build the settling `SystemDefinition` from the source YAML: settings, VSM, the
-structure itself, the resolved KCU mass, the kite's material and the starting
-damping. Returns `(sys, transforms, set, vsm_set)`. Shared by
+structure itself, the resolved KCU mass, the kite's material, its geometry adjustments
+and the starting damping. Returns `(sys, transforms, set, vsm_set)`. Shared by
 [`setup_settling_model`](@ref) and the settled-state cache, which rebuilds the same
 structure before restoring a state onto it.
 
@@ -835,6 +844,7 @@ function build_settling_struct(config::V3SettleConfig;
     end
 
     apply_kite_material!(sys, config.kite_set)
+    apply_geom_adjustments!(sys, config.kite_set.geom)
     SymbolicAWEModels.set_world_frame_damping(
         sys, config.world_start_damping)
     set_body_frame_damping!(sys, config.body_start_damping)
@@ -862,8 +872,6 @@ function setup_settling_model(config::V3SettleConfig;
     gc = config.kite_set.geom
     sys, transforms, set, vsm_set = build_settling_struct(config;
         data_path, source_struc, source_aero)
-
-    apply_geom_adjustments!(sys, gc)
     place_at_tether_length!(sys, transforms, gc.tether_length)
     sam = v3_model(set, sys, config.kite_set; transforms, vsm_set)
     with_model_cache(cache_path) do
@@ -949,9 +957,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
 
             # Ramp depower linearly over settling steps
             if !isnothing(config.start_depower)
-                dp_end = isnothing(config.end_depower) ?
-                    init_row.depower * 100.0 :
-                    config.end_depower
+                dp_end = settled_depower(config, init_row) * 100.0
                 frac = (step - 1) /
                     max(config.num_steps - 1, 1)
                 dp = config.start_depower +

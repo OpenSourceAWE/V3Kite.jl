@@ -284,6 +284,18 @@ function set_depower!(sys, depower, steering,
 end
 
 """
+    set_controls!(sys, steering, depower, config::V3GeomAdjustConfig)
+
+Set the steering and depower tapes as a flight-data row flies them: steering tapes no
+shorter than 1 cm, depower without the steering-dependent offset.
+"""
+function set_controls!(sys, steering, depower, config::V3GeomAdjustConfig)
+    set_steering!(sys, steering, config; min_l0=0.01)
+    set_depower!(sys, depower, 0.0, config)
+    return sys
+end
+
+"""
     get_depower(sys, config::V3GeomAdjustConfig)
 
 Get the current depower value as a normalized input.
