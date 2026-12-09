@@ -96,11 +96,6 @@ max_stretch_samples = Float64[]
 mean_stretch_samples = Float64[]
 max_idx_samples = Int[]
 
-# Tape logging
-tape_times = Float64[]
-tape_steering_pct = Float64[]
-tape_depower_pct = Float64[]
-
 # =============================================================================
 # Simulation loop
 # =============================================================================
@@ -111,20 +106,16 @@ sim_start_time = time()
 for step in 1:n_steps
     t = step * dt
 
-    rf_us = ramp_factor(t, RAMP_START_US, RAMP_END_US)
-    set_steering!(sam, rf_us * US, gc)
+    steering = ramp_factor(t, RAMP_START_US, RAMP_END_US) * US
+    set_steering!(sam, steering, gc)
     set_depower!(sam, UP, 0.0, gc)
-
-    push!(tape_times, t)
-    push!(tape_steering_pct, rf_us * US * 100)
-    push!(tape_depower_pct, UP * 100)
 
     if !sim_step!(sam; set_values=[0.0], dt, vsm_interval = VSM_INTERVAL)
         @error "Simulation failed" step
         break
     end
 
-    log_state!(logger, sys_state, sam, t)
+    log_state!(logger, sys_state, sam, t; steering, depower = UP)
 
     if t > 1.0
         ms, ms_mean, ms_idx = SymbolicAWEModels.segment_stretch_stats(sam)
