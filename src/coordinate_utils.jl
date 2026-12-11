@@ -43,15 +43,6 @@ function euler_to_quaternion(roll, pitch, yaw)
     return q
 end
 
-function calc_heading_from_rotation(R_b_w, pos_w)
-    e_x = R_b_w[:, 1]
-    # Tangential sphere frame (same as scalar_eqs.jl)
-    z = normalize(pos_w)
-    y = normalize([-pos_w[2], pos_w[1], 0.0])
-    x = cross(y, z)
-    return atan(dot(e_x, y), dot(e_x, x))
-end
-
 """
     calc_csv_heading(roll, pitch, yaw, pos_w)
 
@@ -64,31 +55,17 @@ function calc_csv_heading(roll, pitch, yaw, pos_w)
     quat = euler_to_quaternion(roll, pitch, yaw)
     R = SymbolicAWEModels.quaternion_to_rotation_matrix(
         quat)
-    return wrap_to_pi(calc_heading_from_rotation(R, pos_w) + π)
+    return wrap_to_pi(SymbolicAWEModels.calc_heading(R, pos_w) + π)
 end
 
 """
-    calc_R_b_w(sys_struct::SystemStructure)
+    calc_R_b_w(sam::SymbolicAWEModel)
 
-Calculate the body-to-world rotation matrix for PARTICLE_DYNAMICS wing type.
-
-# Arguments
-- `sys_struct`: System structure with PARTICLE_DYNAMICS wing
-
-# Returns
-- 3x3 rotation matrix R_b_w
+Body-to-world rotation matrix of the first wing of the run `sam`, a particle-dynamics
+wing, from where its frame's reference points are now.
 """
-function calc_R_b_w(sys_struct::SymbolicAWEModels.SystemStructure)
-    @unpack points, wings = sys_struct
-    wing = wings[1]
-    R_b_w, origin = SymbolicAWEModels.calc_particle_dynamics_wing_frame(
-        points,
-        wing.z_ref_points,
-        wing.y_ref_points,
-        wing.origin
-    )
-    return R_b_w
-end
+calc_R_b_w(sam::SymbolicAWEModel) = first(KiteGeometry.wing_frame(
+    SymbolicAWEModels.run_positions(sam), SymbolicAWEModels.wing_frame(sam, 1)))
 
 """
     calc_turn_rate(syslog; source=:heading, dt=0.01)
@@ -100,7 +77,7 @@ returned as a vector aligned to `syslog.time[2:end]`.
 `:heading` (uses `syslog.heading`) or `:course` (uses
 `syslog.course`). Both angles live in the rotating
 tangent-sphere frame, so the same correction
-`χ̇ − φ̇·sin(β)` applies (φ = azimuth, β = elevation).
+`χ̇ + φ̇·sin(β)` applies (φ = azimuth, β = elevation).
 
 Accepts either a `SysLog` or its inner syslog table.
 """
@@ -120,7 +97,7 @@ function calc_turn_rate(syslog; source=:heading, dt=0.01)
     az = copy(sl.azimuth)
     unwrap_inplace!(az)
     az_dot = diff(az) ./ dt
-    return rate .- az_dot .* sin.(sl.elevation[2:end])
+    return rate .+ az_dot .* sin.(sl.elevation[2:end])
 end
 
 function unwrap_inplace!(a)

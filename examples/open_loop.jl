@@ -84,8 +84,7 @@ sam, settle_log, settle_failed = settle_wing(settle_config;
     position, velocity, heading,
     steering = 0.0, depower = UP, wind_vec)
 settle_failed && error("Settling failed")
-sys = sam.sys_struct
-sys.winches[1].brake = true
+set_run_value!(sam, :winches, 1, :brake, true)
 
 # Logger
 n_steps = Int(round(FPS * SIM_TIME))
@@ -97,11 +96,6 @@ max_stretch_samples = Float64[]
 mean_stretch_samples = Float64[]
 max_idx_samples = Int[]
 
-# Tape logging
-tape_times = Float64[]
-tape_steering_pct = Float64[]
-tape_depower_pct = Float64[]
-
 # =============================================================================
 # Simulation loop
 # =============================================================================
@@ -112,24 +106,19 @@ sim_start_time = time()
 for step in 1:n_steps
     t = step * dt
 
-    rf_us = ramp_factor(t, RAMP_START_US, RAMP_END_US)
-    set_steering!(sys, rf_us * US, gc)
-    set_depower!(sys, UP, 0.0, gc)
-
-    push!(tape_times, t)
-    push!(tape_steering_pct, rf_us * US * 100)
-    push!(tape_depower_pct, UP * 100)
+    steering = ramp_factor(t, RAMP_START_US, RAMP_END_US) * US
+    set_steering!(sam, steering, gc)
+    set_depower!(sam, UP, 0.0, gc)
 
     if !sim_step!(sam; set_values=[0.0], dt, vsm_interval = VSM_INTERVAL)
         @error "Simulation failed" step
         break
     end
 
-    log_state!(logger, sys_state, sam, t)
+    log_state!(logger, sys_state, sam, t; steering, depower = UP)
 
     if t > 1.0
-        ms, ms_mean, ms_idx = SymbolicAWEModels.segment_stretch_stats(
-            sam.sys_struct)
+        ms, ms_mean, ms_idx = SymbolicAWEModels.segment_stretch_stats(sam)
         push!(max_stretch_samples, ms)
         push!(mean_stretch_samples, ms_mean)
         push!(max_idx_samples, ms_idx)
@@ -156,8 +145,8 @@ log_name = "open_loop_lt_$(lt_tag)"
 save_log(logger, log_name)
 syslog = load_log(log_name)
 
-fig = plot(sam.sys_struct, syslog)
-scene = SymbolicAWEModels.replay(syslog, sam.sys_struct, show_panes=false)
+fig = plot(sam, syslog)
+scene = SymbolicAWEModels.replay(syslog, sam, show_panes=false)
 
 display(fig)
 display(scene)
