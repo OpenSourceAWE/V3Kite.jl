@@ -265,32 +265,35 @@ start_from_state!(sam, path) =
 """
     restore_state!(sam, path) -> Bool
 
-Restore the state logged at `path` onto the run `sam`. Where the log's tether length
-differs from the one `sam` was placed at, the tethers are laid out again
+Restore the state logged at `path` onto the run `sam`. Where the log's length of a
+winched tether differs from the one `sam` was placed at, the tethers are laid out again
 ([`lay_out_tethers!`](@ref)) and keep the placed length. Returns `false` when the log is
 missing or unreadable.
 """
 function restore_state!(sam, path)
     state = read_state_log(path)
     isnothing(state) && return false
-    placed_lengths = unstretched_length(sam)
+    winched = [Int(i) for winch in sam.definition.winches for i in winch.tethers]
+    tether_lengths() = [run_value(sam, :tethers, i, :len) for i in winched]
+    placed_lengths = tether_lengths()
     update_from_sysstate!(sam, state)
-    unstretched_length(sam) ≈ placed_lengths || lay_out_tethers!(sam, placed_lengths)
+    tether_lengths() ≈ placed_lengths ||
+        lay_out_tethers!(sam, winched, placed_lengths)
     return true
 end
 
 """
-    lay_out_tethers!(sam, lengths)
+    lay_out_tethers!(sam, tethers, lengths)
 
 Place every tether of the run `sam` straight at its `init_stretched_length`, as
-`place!` does, keeping the rest of the run where it stands, and give each its
-unstretched length from `lengths` [m].
+`place!` does, keeping the rest of the run where it stands, and give each of `tethers`
+its unstretched length from `lengths` [m].
 """
-function lay_out_tethers!(sam, lengths)
+function lay_out_tethers!(sam, tethers, lengths)
     pose = KiteGeometry.Pose(sam)
     KiteGeometry.apply_tether_init_stretched_lens!(sam.definition, pose)
     SymbolicAWEModels.set_pose!(sam, pose)
-    for (i, len) in enumerate(lengths)
+    for (i, len) in zip(tethers, lengths)
         set_unstretched_length!(sam, i, len)
     end
     return sam
