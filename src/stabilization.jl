@@ -935,7 +935,7 @@ function hold_velocity!(transform, rel_pos, vel)
     transform.elevation_vel, transform.azimuth_vel = 0.0, 1.0
     vel_per_azimuth_rate = KiteGeometry.spherical_spin(transform) × rel_pos
     transform.elevation_vel, transform.azimuth_vel =
-        [vel_per_elevation_rate vel_per_azimuth_rate] \ vel
+        Matrix([vel_per_elevation_rate vel_per_azimuth_rate]) \ vel
     return transform
 end
 

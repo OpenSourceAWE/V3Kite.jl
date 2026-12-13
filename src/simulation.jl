@@ -184,15 +184,34 @@ end
 """
     v3_model(set, sys, kite_set::V3KiteConfig; transforms, vsm_set) -> SymbolicAWEModel
 
-A run of `sys` flown with the aero mode and backend `kite_set` picks.
+A run of `sys` flown with the aero mode and backend `kite_set` picks, carrying its
+`wing_mass` and `wing_drag_coeff` ([`apply_wing_loads!`](@ref)).
 """
 function v3_model(set, sys, kite_set::V3KiteConfig; transforms, vsm_set)
     mode = resolve_aero_mode(kite_set)
     aero = isnothing(mode) ? Dict{Symbol, SymbolicAWEModels.AbstractAeroModel}() :
         Dict{Symbol, SymbolicAWEModels.AbstractAeroModel}(
             wing.name => mode for wing in sys.wings)
-    return SymbolicAWEModel(set, sys; transforms, vsm_set, aero,
-                            backend=kite_set.backend)
+    sam = SymbolicAWEModel(set, sys; transforms, vsm_set, aero,
+                           backend=kite_set.backend)
+    return apply_wing_loads!(sam, kite_set)
+end
+
+"""
+    apply_wing_loads!(sam, kite_set::V3KiteConfig) -> sam
+
+Spread `kite_set.wing_mass` over the wing nodes of the structure `sam` is built from
+([`distribute_wing_mass!`](@ref)), and `kite_set.wing_drag_coeff` over the wing's
+projected area ([`distribute_wing_drag!`](@ref)). A zero leaves the structure alone.
+"""
+function apply_wing_loads!(sam, kite_set::V3KiteConfig)
+    sys = sam.definition
+    kite_set.wing_mass > 0 &&
+        distribute_wing_mass!(sys, kite_set.wing_mass; dist=kite_set.wing_mass_le_frac)
+    kite_set.wing_drag_coeff > 0 &&
+        distribute_wing_drag!(sys, sam.aero[1].vsm_aero.projected_area,
+                              kite_set.wing_drag_coeff)
+    return sam
 end
 
 """
