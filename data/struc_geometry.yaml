@@ -25,6 +25,15 @@ variables:
     youngs_modulus: 6.366197723675814e11
     damping_per_stiffness: 1.0
     density: 724.0
+  canopy_fabric: # the membrane canopy's fabric, read when kite_settings sets `canopy: membrane`
+    youngs_modulus: 4.0e9 # [Pa]
+    poisson_ratio: 0.3 # [-]
+    thickness: 1.232e-4 # [m]
+    damping: 4.0e7 # [Pa*s] viscosity against the fabric's strain rate
+  canopy_slack: # a canopy diagonal whose load the membrane canopy carries instead
+    youngs_modulus: 0.0
+    damping_per_stiffness: 0.0
+    density: 724.0
 
 ###########################
 ## Points #################

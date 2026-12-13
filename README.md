@@ -35,6 +35,11 @@ lattice or the beam wing depending on which project it names. See
 `src/simulation.jl` for the options; bundled geometry and flight data live at
 `v3_data_path()`.
 
+The particle V3 carries its canopy on its spring net. With `canopy: membrane` in
+its kite file the canopy is built from membrane triangles instead, of the fabric
+named `canopy_fabric` in `data/struc_geometry.yaml`, and the canopy's diagonal
+springs carry no load.
+
 > **First run is slow** (compilation + system build). Subsequent runs are
 > fast — keep the same REPL open across runs.
 

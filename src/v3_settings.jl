@@ -244,6 +244,17 @@ function parse_wing_type(name)
 end
 
 """
+    parse_canopy(name) -> Symbol
+
+`"spring_net"` or `"membrane"`, see [`V3KiteConfig`](@ref).
+"""
+function parse_canopy(name)
+    key = Symbol(lowercase(String(name)))
+    key in (:spring_net, :membrane) && return key
+    error("Unknown canopy `$name`; expected spring_net or membrane")
+end
+
+"""
     fill_struct(T, dict; source="", converters=Dict()) -> T
 
 Build the `Base.@kwdef` struct `T` from `dict`, whose keys are field names.
@@ -338,6 +349,7 @@ function V3KiteConfig(filename::String; data_path=nothing)
         :backend => parse_backend,
         :aero_mode => parse_aero_mode,
         :wing_type => parse_wing_type,
+        :canopy => parse_canopy,
         :geom => d -> V3GeomAdjustConfig(d; source),
         :bridle => d -> V3BridleConfig(d; source)))
 end

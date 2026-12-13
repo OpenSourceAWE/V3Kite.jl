@@ -1,0 +1,2 @@
+### Added
+- The particle V3 can be built with a membrane canopy: `canopy: membrane` in the kite settings (`V3KiteConfig.canopy`, checked by `parse_canopy`) covers each canopy bay with SymbolicAWEModels' membrane triangles of the fabric `canopy_fabric` in `data/struc_geometry.yaml` (a 170 g/m² polyester ripstop: 4 GPa, 0.123 mm, Poisson's ratio 0.3), and the bay's diagonal springs carry no load. `canopy: spring_net`, the default, builds the V3 as before.

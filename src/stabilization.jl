@@ -131,11 +131,11 @@ value settling ran at, so every flown ratio below the floor shares
 one settled state.
 
 The aerodynamics enter the name because a structure settled under one
-mode is not equilibrium under another, the source geometry enters it
-because a state logged for one has the wrong number of points for
-another, and the course hold enters it because a state settled onto a
-held heading points somewhere else than one settled onto a held course.
-All three are left out at their default so that files written before the
+mode is not equilibrium under another, the source geometry and the canopy
+because a state settled on one structure is not settled on another, and
+the course hold because a state settled onto a held heading points
+somewhere else than one settled onto a held course.
+All four are left out at their default so that files written before the
 key knew about them keep being found. The name also carries the
 SymbolicAWEModels version, which lays out the log.
 """
@@ -197,6 +197,7 @@ function settled_state_path(config::V3SettleConfig, init_row;
     struc_tag = splitext(basename(
         project_entry(config.project, "structural_geometry"; data_path)))[1]
     struc_tag == DEFAULT_STRUC_TAG || (suffix *= "_$(struc_tag)")
+    kite_set.canopy === :spring_net || (suffix *= "_$(kite_set.canopy)")
     config.course_correction_mode === :course ||
         (suffix *= "_hold$(config.course_correction_mode)")
     return short_cache_path(joinpath(cache_path,
