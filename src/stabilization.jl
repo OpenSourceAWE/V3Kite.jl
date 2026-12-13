@@ -118,7 +118,7 @@ end
                        cache_path=nothing) -> String
 
 Path of the settled-state log for `config` and `init_row`.
-Deterministic from the geometry adjustments, depower/steering, wind
+Deterministic from the geometry adjustments, the flown depower and steering, wind
 speed, tether length, damping, the elevation implied by `init_row`
 and gravity, so the same flight state always maps to the same file.
 Settings are read from `data_path`; the file lives under
@@ -153,7 +153,7 @@ function settled_state_path(config::V3SettleConfig, init_row;
     st_reduction = gc.reduce_steering ?
         gc.steering_reduction : 0.0
     depower_tape = depower_percentage_to_length(
-        settled_depower(config, init_row) * 100.0;
+        flown_depower(settled_depower(config, init_row), 0.0, gc) * 100.0;
         l0_base=V3_DEPOWER_L0_BASE - dp_reduction)
     L_left, L_right = steering_percentage_to_lengths(
         init_row.steering * 100.0;

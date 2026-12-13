@@ -152,6 +152,12 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         path_beam = V3Kite.settled_state_path(cfg_beam, init_row; cache_path="c")
         @test path_beam != path_dir
         @test occursin("_struc_geometry_beam", path_beam)
+
+        # The depower offset lengthens the depower tape settling flies.
+        offset_path(offset) = V3Kite.settled_state_path(V3Kite.V3SettleConfig(
+            kite_set=V3KiteConfig(geom=V3Kite.V3GeomAdjustConfig(depower_offset=offset))),
+            init_row; cache_path="c")
+        @test offset_path(-0.1) != offset_path(0.0)
     end
 
     @testset "Default Cache Path" begin

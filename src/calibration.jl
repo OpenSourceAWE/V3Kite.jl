@@ -272,8 +272,7 @@ geometry config.
 """
 function set_depower!(sys, depower, steering,
         config::V3GeomAdjustConfig)
-    dp = depower + config.depower_offset +
-        config.steering_dp_offset * abs(steering)
+    dp = flown_depower(depower, steering, config)
     reduction = config.reduce_depower ?
         config.depower_reduction : 0.0
     L_depower = depower_percentage_to_length(
@@ -282,6 +281,15 @@ function set_depower!(sys, depower, steering,
     set_tape_length!(sys, tape_segment(sys, V3_DEPOWER_NAME, V3_DEPOWER_IDX), L_depower)
     return dp
 end
+
+"""
+    flown_depower(depower, steering, config::V3GeomAdjustConfig) -> Float64
+
+Relative depower the depower tape is set to for the commanded `depower` and `steering`:
+the command plus the offsets of `config`.
+"""
+flown_depower(depower, steering, config::V3GeomAdjustConfig) =
+    depower + config.depower_offset + config.steering_dp_offset * abs(steering)
 
 """
     set_controls!(sys, steering, depower, config::V3GeomAdjustConfig)
