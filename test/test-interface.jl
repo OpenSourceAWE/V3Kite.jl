@@ -21,7 +21,7 @@ isdefined(@__MODULE__, :hold_torque!) ||
     settings = Settings(PROJECT)
     settings.l_tether = 150.0
     kite_set = load_kite(PROJECT; data_path)
-    kite_set.wing_mass = 11.0
+    kite_set.wing_mass = 9.0
     kite_set.wing_drag_coeff = 0.07
     sam = create_v3_model(PROJECT; data_path, settings, kite_set)
     sam.set.wind_vec = [10.0, 0.0, 0.0]
@@ -39,7 +39,7 @@ isdefined(@__MODULE__, :hold_torque!) ||
         area = sam.aero[1].vsm_aero.projected_area
         @test all(i -> run_value(sam, :points, i, :drag_coeff) == 0.07, wing_nodes)
         @test sum(i -> run_value(sam, :points, i, :area), wing_nodes) ≈ area
-        @test sum(i -> run_value(sam, :points, i, :extra_mass), wing_nodes) ≈ 11.0
+        @test sum(i -> run_value(sam, :points, i, :extra_mass), wing_nodes) ≈ 9.0
     end
 
     @testset "lift_drag" begin
