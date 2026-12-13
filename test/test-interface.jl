@@ -20,7 +20,10 @@ isdefined(@__MODULE__, :hold_torque!) ||
     PROJECT = "system_psm.yaml"
     settings = Settings(PROJECT)
     settings.l_tether = 150.0
-    sam = create_v3_model(PROJECT; data_path, settings)
+    kite_set = load_kite(PROJECT; data_path)
+    kite_set.wing_mass = 11.0
+    kite_set.wing_drag_coeff = 0.07
+    sam = create_v3_model(PROJECT; data_path, settings, kite_set)
     sam.set.wind_vec = [10.0, 0.0, 0.0]
     # Cache the model binary in the cache dir, not into `data_path` (see `with_model_cache`).
     V3Kite.with_model_cache(V3Kite.default_cache_path(data_path)) do
@@ -29,6 +32,15 @@ isdefined(@__MODULE__, :hold_torque!) ||
     set_run_value!(sam, :winches, 1, :brake, true)
     kcu = KCU(sam.set)
     v3kite = V3KITE(set=sam.set, kcu=kcu, sam=sam)
+
+    @testset "the run carries the kite's wing mass and drag without the caller" begin
+        wing_nodes = filter(i -> run_value(sam, :points, i, :is_wing_node),
+                            eachindex(sam.definition.points))
+        area = sam.aero[1].vsm_aero.projected_area
+        @test all(i -> run_value(sam, :points, i, :drag_coeff) == 0.07, wing_nodes)
+        @test sum(i -> run_value(sam, :points, i, :area), wing_nodes) ≈ area
+        @test sum(i -> run_value(sam, :points, i, :extra_mass), wing_nodes) ≈ 11.0
+    end
 
     @testset "lift_drag" begin
         @test sim_step!(sam; set_values=[0.0], dt=1/60, vsm_interval=1)
