@@ -29,6 +29,19 @@
 
 - Settling from a relaxed state settles the tether length it was asked for, not
   the length the relaxation ran at: the beam replay settles the recorded 247.557 m.
+- Settling onto a recorded flight state (`course_correction_mode: course`,
+  the flight replays) holds the recorded velocity and releases the kite with it, on
+  the recorded course and speed. The replays start from a different state, and the
+  settled states of this mode are cached under a new name ending in `_holdcourse`.
+- The tip-line shortening of the particle replays (`reduce_tip`) also holds
+  when a settled state is loaded from the cache, as every replay does. The tip lines
+  were slack from the first step, and the replays give different results.
+- `settle_wing`, and `init` through it, settles again when the cached settled state
+  cannot be read, for example one another version wrote. It flew the unsettled
+  geometry with the settling damping before.
+- `examples/flight_replay.jl` logs the steering it applies as `steering`, not
+  `set_steering`, so the replay plots draw the simulated steering and fit its turn-rate
+  gain. The README's trajectory, time-series and turn-rate figures are redrawn.
 - `load_flight_data` skips entries of the `ekf_output` and `flight_data` groups that
   are not datasets instead of failing on them.
 - `get_row_at_distance` no longer boxes its index inside the field generator.
@@ -75,7 +88,7 @@
   structure at their tether length before `init!`, which no longer places it. The
   `settle: false` flight replay builds through `build_replay_sys_struct`, so it starts
   at the logged tether length rather than the YAML's.
-- BREAKING: the `bodies` table of a beam geometry names a body's own mass
+- the `bodies` table of a beam geometry names a body's own mass
   `extra_mass`, as SymbolicAWEModels 0.19 and later read it; the SurfplanAdapter
   writes it so, and a file of your own still saying `mass` errors when it loads.
 - `read_state_log` and settling read a state log that declares no frame convention as
@@ -364,7 +377,7 @@
 - `examples/flight_replay.jl` runs the replay and saves the logs; the plotting
   moved to `examples/flight_replay_plots.jl`, which draws them from disk. This
   retires the `LOAD_FROM_DISK` toggle — running the plots alone is what it did.
-- BREAKING: the replay's maneuver, feedback gains and figure options moved from
+- the replay's maneuver, feedback gains and figure options moved from
   constants at the top of `flight_replay.jl` into a `replay_settings:` key on the
   replay projects, loaded with `load_replay` into a `V3ReplayConfig`. The UTC
   windows are `maneuvers:` entries in `data/replay_settings.yaml` rather than an
@@ -376,7 +389,7 @@
   `beam_joint_damping_scale`. Both had drifted from their flying configuration
   without being corrections fitted to the flights, which is what those files are
   for; a beam replay was flying with no beam damping at all.
-- BREAKING: the beam bodies in `data/struc_geometry_beam*.yaml` carry a `wing`
+- the beam bodies in `data/struc_geometry_beam*.yaml` carry a `wing`
   column naming the wing each belongs to, which is what lets the body damping
   resolve a body's velocity against its parent wing. Regenerate with
   `examples/v3beam_geometry.jl`.
@@ -385,27 +398,27 @@
   taking `EA`/`GA`/`EI0` from the membrane laws. `EA` roughly doubles and `GA`
   drops by a fifth. `V3BeamTopology.pressure_bar` is now the V3 bridle file's
   measured `0.3` bar rather than 4.5 psi, which it was within 3% of anyway.
-- BREAKING: the beam joints in `data/struc_geometry_beam*.yaml` carry a single
+- the beam joints in `data/struc_geometry_beam*.yaml` carry a single
   `damping` column (Rayleigh β in seconds) instead of `damping_trans`/
   `damping_rot`. `V3BeamTopology.damping_ratio` is now converted to β via
   `β = 2ζ/ω` at the element's axial mode `ω = sqrt(EA/(L·m))`, following
   `ζ = βω/2`. The old dashpot on relative node velocity also braked rigid
   rotation of the whole wing — 15332 N·m·s/rad about yaw — which is what made
   the beam kite refuse to steer. Regenerate with `examples/v3beam_geometry.jl`.
-- BREAKING: the `sim_settings:` files are named for the key that points at them
+- the `sim_settings:` files are named for the key that points at them
   and for the run they describe: `sim_settings_default.yaml` (was
   `settings.yaml`), `sim_settings_v3kite.yaml`,
   `sim_settings_reelout.yaml`, `sim_settings_cabauw.yaml`. `settings.yaml`
   against `settings_v3kite.yaml` said nothing about which held what; the new
   names line up with `kite_settings_*`, `settle_settings_*` and `wc_settings`.
-- BREAKING: the two aero geometries are named for the solver they came from and
+- the two aero geometries are named for the solver they came from and
   sit side by side: `cfd_aero_geometry.yaml` (was `aero_geometry.yaml`) and
   `nf_aero_geometry.yaml`, the NeuralFoil sweep `v3beam_aero_geometry.jl` writes.
   Its per-node tables stay under `data/polars_neuralfoil/` while the geometry
   itself moves beside its sibling, using the `geometry_path` keyword
   `obj_to_yaml` gained. What a dataset can drive is still read off the file by
   `has_surface_tables`, not off its name.
-- BREAKING: the kite and settling settings files are named for the project key
+- the kite and settling settings files are named for the project key
   that points at them — `kite_settings_psm.yaml`, `kite_settings_beam.yaml`,
   `settle_settings_default.yaml`, `settle_settings_replay.yaml` — and each now
   states every field of its struct explicitly, one line of comment per key,
@@ -476,7 +489,7 @@
   `V3SettleConfig.body_damping_overrides` are gone, along with the override
   suffix in the settled-geometry cache key; `V3SimConfig` gained
   `world_damping_pattern` next to `damping_pattern`.
-- BREAKING: `default_cache_path(data_path)` now always resolves to the depot
+- `default_cache_path(data_path)` now always resolves to the depot
   scratchspace keyed by V3Kite's own UUID, regardless of whether V3Kite itself
   is Pkg-installed or a development checkout, and regardless of what
   `data_path` names — a caller's own project directory outside V3Kite's tree
@@ -577,14 +590,14 @@
 ## V3Kite v1.2.0 2026-08-17
 
 ### Changed
-- BREAKING: `step!` is torque-only. It takes `set_torque` [N·m], or applies the
+- `step!` is torque-only. It takes `set_torque` [N·m], or applies the
   measured holding torque when omitted, and no longer accepts `set_length`,
   `speed_limit` or `acceleration_limit`. A run that held a length now builds its own
   torque; `examples/winch_adapter.jl` shows how.
-- BREAKING: `init` no longer takes `wc`, and its `warmup_wfc` is now `warmup_torque`,
+- `init` no longer takes `wc`, and its `warmup_wfc` is now `warmup_torque`,
   a `(s, l_hold) -> torque` callback (`warmup!`'s `wfc` is likewise `winch_torque`).
   Omitting either holds the measured tether force where it used to hold the length.
-- BREAKING: `WC_Settings`, `WinchPosController`, `WinchForceController` and
+- `WC_Settings`, `WinchPosController`, `WinchForceController` and
   `winch_force_torque!` are no longer exported, and `V3KITE` has no `winch_ctrl`
   field. The controllers live in
   [WinchControllers.jl](https://github.com/OpenSourceAWE/WinchControllers.jl) v0.6.0,
