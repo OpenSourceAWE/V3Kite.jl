@@ -131,6 +131,9 @@ What enters is [`settle_damping_per_stiffness`](@ref), the floored
 value settling ran at, so every flown ratio below the floor shares
 one settled state.
 
+The wing mass and drag of [`apply_wing_loads!`](@ref) enter as `_wl` where either is
+set, since settling carries them.
+
 The aerodynamics enter the name because a structure settled under one
 mode is not equilibrium under another, the source geometry enters it
 because a state logged for one has the wrong number of points for
@@ -192,6 +195,9 @@ function settled_state_path(config::V3SettleConfig, init_row;
     all(iszero, beam_tag) || (suffix *= "_bb$(num_tag(beam_tag))")
     scale = kite_set.beam_joint_damping_scale
     scale == 1.0 || (suffix *= "_jd$(num_tag(scale))")
+    wing_loads = [kite_set.wing_mass, kite_set.wing_mass_le_frac, kite_set.wing_drag_coeff]
+    any(>(0), (kite_set.wing_mass, kite_set.wing_drag_coeff)) &&
+        (suffix *= "_wl$(num_tag(wing_loads))")
     aero_mode = resolve_aero_mode(config.kite_set)
     aero_name = isnothing(aero_mode) ? :AeroDirect : aero_mode_name(aero_mode)
     aero_name === :AeroDirect || (suffix *= "_aero$(aero_name)")
