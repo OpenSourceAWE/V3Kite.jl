@@ -185,12 +185,10 @@ function load_v3_authoring(path, kite_set::V3KiteConfig; set)
     for wing in authored["wings"]["data"]
         wing["dynamics_type"] = string(kite_set.wing_type)
     end
-    if kite_set.canopy == :membrane
+    if parse_canopy(kite_set.canopy) === :membrane
         kite_set.wing_type == SymbolicAWEModels.PARTICLE_DYNAMICS ||
             error("A membrane canopy needs a particle_dynamics wing.")
         membrane_canopy!(authored)
-    elseif kite_set.canopy != :spring_net
-        error("canopy is spring_net or membrane, not $(kite_set.canopy).")
     end
     return load_authoring(authored; set, name=v3_model_name(kite_set))
 end

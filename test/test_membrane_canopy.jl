@@ -6,11 +6,17 @@ using LinearAlgebra
 using V3Kite
 using SymbolicAWEModels: SymbolicAWEModels, KiteGeometry, membrane_faces
 
+"""The particle V3's kite settings with the canopy `canopy`."""
+function v3_kite_set(canopy)
+    kite_set = V3KiteConfig("kite_settings_psm.yaml"; data_path = v3_data_path())
+    kite_set.canopy = canopy
+    return kite_set
+end
+
 """The particle V3's structure with the canopy `canopy`."""
 function v3_structure(canopy)
     data_path = v3_data_path()
-    kite_set = V3KiteConfig("kite_settings_psm.yaml"; data_path)
-    kite_set.canopy = canopy
+    kite_set = v3_kite_set(canopy)
     set = Settings(project_path("system_psm.yaml"; data_path))
     sys, _ = V3Kite.load_v3_authoring(struc_geometry_path("system_psm.yaml"; data_path),
                                       kite_set; set)
@@ -36,9 +42,8 @@ function resting_v3(canopy)
     data_path = v3_data_path()
     settings = Settings(project_path("system_psm.yaml"; data_path))
     settings.l_tether = 150.0
-    kite_set = V3KiteConfig("kite_settings_psm.yaml"; data_path)
-    kite_set.canopy = canopy
-    sam = create_v3_model("system_psm.yaml"; data_path, settings, kite_set)
+    sam = create_v3_model("system_psm.yaml"; data_path, settings,
+                          kite_set = v3_kite_set(canopy))
     sam.set.wind_vec = [10.0, 0.0, 0.0]
     V3Kite.with_model_cache(V3Kite.default_cache_path(data_path)) do
         init!(sam; remake = false, remake_vsm = true)
@@ -64,6 +69,11 @@ fly!(sam, duration; dt = 0.05) =
     diagonals = Set(Iterators.flatten(
         (segment_between(spring_net, le_i, te_j), segment_between(spring_net, te_i, le_j))
         for (le_i, te_i, te_j, le_j) in quads))
+
+    @testset "the canopy is spring_net or membrane" begin
+        @test parse_canopy("Membrane") === :membrane
+        @test_throws ErrorException parse_canopy("membranes")
+    end
 
     @testset "the spring-net V3 has no membranes" begin
         @test isempty(membrane_faces(spring_net))
@@ -96,5 +106,10 @@ fly!(sam, duration; dt = 0.05) =
             wing_shape(sam)
         end
         @test maximum(norm.(eachcol(shapes[2] .- shapes[1]))) < 0.1
+    end
+
+    @testset "a membrane-canopy V3 searches its equilibrium from where it was built" begin
+        search = SymbolicAWEModels.find_equilibrium!(resting_v3(:membrane); max_rounds = 2)
+        @test search.rounds == 2 && isfinite(search.residual)
     end
 end
