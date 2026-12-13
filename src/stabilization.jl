@@ -253,18 +253,47 @@ reinit_integrator!(sam; prn=true, lin_vsm=true) =
 """
     start_from_state!(sam, path) -> Bool
 
-Restore the state logged at `path` onto the run `sam` and push it onto its
-integrator, so a run starts where that log left off. Returns `false` when the log
-is missing or unreadable.
+[`restore_state!`](@ref) the state logged at `path` onto the run `sam` and push it onto
+its integrator, so a run starts where that log left off. Returns `false` when the log is
+missing or unreadable.
 
-Call after `init!`, which builds the integrator the restored state is pushed onto.
+Call after `init!`, not before.
 """
-function start_from_state!(sam, path)
+start_from_state!(sam, path) =
+    restore_state!(sam, path) && (reinit_integrator!(sam); true)
+
+"""
+    restore_state!(sam, path) -> Bool
+
+Restore the state logged at `path` onto the run `sam`. Where the log's tether length
+differs from the one `sam` was placed at, the tethers are laid out again
+([`lay_out_tethers!`](@ref)) and keep the placed length. Returns `false` when the log is
+missing or unreadable.
+"""
+function restore_state!(sam, path)
     state = read_state_log(path)
     isnothing(state) && return false
+    placed_lengths = unstretched_length(sam)
     update_from_sysstate!(sam, state)
-    reinit_integrator!(sam)
+    unstretched_length(sam) ≈ placed_lengths || lay_out_tethers!(sam, placed_lengths)
     return true
+end
+
+"""
+    lay_out_tethers!(sam, lengths)
+
+Place every tether of the run `sam` straight at its `init_stretched_length`, as
+`place!` does, keeping the rest of the run where it stands, and give each its
+unstretched length from `lengths` [m].
+"""
+function lay_out_tethers!(sam, lengths)
+    pose = KiteGeometry.Pose(sam)
+    KiteGeometry.apply_tether_init_stretched_lens!(sam.definition, pose)
+    SymbolicAWEModels.set_pose!(sam, pose)
+    for (i, len) in enumerate(lengths)
+        set_unstretched_length!(sam, i, len)
+    end
+    return sam
 end
 
 """

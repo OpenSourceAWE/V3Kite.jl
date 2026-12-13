@@ -6,7 +6,7 @@ using LinearAlgebra
 using V3Kite
 using KitePodModels: KCU
 using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
-    tube_linear_rigidities, membrane_linear_rigidities, AeroSpec
+    tube_linear_rigidities, membrane_linear_rigidities, AeroSpec, update_from_sysstate!
 
 @testset "V3Kite.jl" begin
 
@@ -405,6 +405,32 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         @test atan(-relative[2], relative[1]) ≈ azimuth atol=1e-6
         @test run_value(sam, :bodies, 1, :vel_w) ≈ [1.0, 2.0, 3.0]
         @test set.wind_vec == [7.0, 0.0, 0.0]
+    end
+
+    @testset "A Relaxed State Is Laid Out Unstrained At The Tether Length Asked For" begin
+        config = load_settle("system_beam_replay.yaml")
+        data_path = V3Kite.project_data_path(config.project, nothing)
+        state_path = project_file(config.project, config.kite_set.init_state)
+        function placed_model(tether_length)
+            sys, transforms, set = V3Kite.build_settling_struct(config; data_path,
+                source_struc = V3Kite.struc_geometry_path(config.project; data_path),
+                source_aero = project_file(config.project, "cfd_aero_geometry.yaml"))
+            V3Kite.place_at_tether_length!(sys, transforms, tether_length)
+            return SymbolicAWEModel(set, sys; transforms)
+        end
+        sam = placed_model(247.557)
+        @test V3Kite.restore_state!(sam, state_path)
+        @test unstretched_length(sam)[1] ≈ 247.557
+        @test run_value(sam, :tethers, 1, :stretched_len) ≈ 247.557 atol=0.05
+
+        # At the length it was relaxed at, the state is restored as logged.
+        logged_length = read_state_log(state_path).l_tether[1]
+        sam = placed_model(logged_length)
+        logged = placed_model(logged_length)
+        update_from_sysstate!(logged, read_state_log(state_path))
+        @test V3Kite.restore_state!(sam, state_path)
+        @test all(run_value(sam, :points, i, :pos_w) == run_value(logged, :points, i, :pos_w)
+                  for i in eachindex(sam.definition.points))
     end
 
     @testset "Beam Wing Loads Its Tubes" begin
