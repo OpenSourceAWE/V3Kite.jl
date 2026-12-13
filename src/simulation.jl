@@ -150,6 +150,13 @@ Base.@kwdef mutable struct V3KiteConfig
     remake_settled_state::Bool = false
     brake::Bool = true
 
+    """
+    `:spring_net` carries the canopy on the springs of the structural geometry;
+    `:membrane` on membrane triangles of its `canopy_fabric`, see
+    [`membrane_canopy!`](@ref).
+    """
+    canopy::Symbol = :spring_net
+
 end
 
 export V3KiteConfig
@@ -170,15 +177,69 @@ end
 """
     load_v3_authoring(path, kite_set::V3KiteConfig; set) -> (sys, transforms)
 
-Load the authoring YAML at `path` with every wing flown as `kite_set.wing_type`, named
-[`v3_model_name`](@ref).
+Load the authoring YAML at `path` with every wing flown as `kite_set.wing_type` and the
+canopy `kite_set.canopy` picks, named [`v3_model_name`](@ref).
 """
 function load_v3_authoring(path, kite_set::V3KiteConfig; set)
     authored = YAML.load_file(path; dicttype=Dict{String, Any})
     for wing in authored["wings"]["data"]
         wing["dynamics_type"] = string(kite_set.wing_type)
     end
+    if kite_set.canopy == :membrane
+        kite_set.wing_type == SymbolicAWEModels.PARTICLE_DYNAMICS ||
+            error("A membrane canopy needs a particle_dynamics wing.")
+        membrane_canopy!(authored)
+    elseif kite_set.canopy != :spring_net
+        error("canopy is spring_net or membrane, not $(kite_set.canopy).")
+    end
     return load_authoring(authored; set, name=v3_model_name(kite_set))
+end
+
+"""
+    membrane_canopy!(authored) -> authored
+
+Cover each quad of the authoring document's `canopy_faces` with membrane triangles of
+its `canopy_fabric` variable and make the quad's two diagonal segments `canopy_slack`.
+The quad is split along both diagonals, each of the four triangles at half the fabric's
+thickness.
+"""
+function membrane_canopy!(authored)
+    fabric = authored["variables"]["canopy_fabric"]
+    faces = authored["canopy_faces"]
+    columns = ["model", "youngs_modulus", "poisson_ratio", "thickness", "damping"]
+    material = ["sam_membrane", fabric["youngs_modulus"], fabric["poisson_ratio"],
+                fabric["thickness"] / 2, fabric["damping"]]
+    quads = faces["data"]
+    triangles = Any[]
+    for (name, wing, (le_i, te_i, te_j, le_j)) in quads
+        corners = ([le_i, te_i, te_j], [le_i, te_j, le_j],
+                   [le_i, te_i, le_j], [te_i, te_j, le_j])
+        for (k, points) in enumerate(corners)
+            push!(triangles, Any["$(name)_$k", wing, points, material...])
+        end
+        slacken_segment!(authored, le_i, te_j)
+        slacken_segment!(authored, te_i, le_j)
+    end
+    faces["headers"] = [faces["headers"]; columns]
+    faces["data"] = [[Any[quad..., fill(nothing, length(columns))...] for quad in quads];
+                     triangles]
+    return authored
+end
+
+"""
+    slacken_segment!(authored, point_i, point_j)
+
+Give the authoring document's segment between points `point_i` and `point_j` the
+`canopy_slack` material.
+"""
+function slacken_segment!(authored, point_i, point_j)
+    headers = authored["segments"]["headers"]
+    ends = (findfirst(==("point_i"), headers), findfirst(==("point_j"), headers))
+    material = findfirst(==("youngs_modulus"), headers)
+    row = only(row for row in authored["segments"]["data"]
+               if Set(row[collect(ends)]) == Set((point_i, point_j)))
+    row[material] = "canopy_slack"
+    return nothing
 end
 
 """

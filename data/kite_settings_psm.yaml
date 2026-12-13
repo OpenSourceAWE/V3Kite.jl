@@ -11,6 +11,7 @@ kite_settings:
   backend: kernel                # monolith | kernel model assembly
   analytic_jacobian: false       # null takes the backend default (kernel: true)
   vsm_interval: 5                # steps between VSM aero solves
+  canopy: spring_net             # spring_net | membrane (triangles of the geometry's canopy_fabric)
 
   body_sim_damping: [0.0, 0.0, 20.0]   # per-axis wing-frame damping in flight
   world_sim_damping: [0.0, 0.0, 0.0]   # per-axis world-frame damping in flight
