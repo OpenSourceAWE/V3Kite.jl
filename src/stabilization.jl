@@ -89,8 +89,9 @@ Base.@kwdef mutable struct V3SettleConfig
 
     course_correction_gain::Float64 = 0.3
     """
-    `:course` tracks the flight-data course and needs a nonzero velocity;
-    `:heading` tracks the row's heading, for settling from rest.
+    `:course` holds the row's velocity and turns the heading until the kite keeps
+    the row's course, so it needs a nonzero velocity; `:heading` holds the row's
+    heading, for settling from rest.
     """
     course_correction_mode::Symbol = :course
 
@@ -117,7 +118,7 @@ end
                        cache_path=nothing) -> String
 
 Path of the settled-state log for `config` and `init_row`.
-Deterministic from the geometry adjustments, depower/steering, wind
+Deterministic from the geometry adjustments, the flown depower and steering, wind
 speed, tether length, damping, the elevation implied by `init_row`
 and gravity, so the same flight state always maps to the same file.
 Settings are read from `data_path`; the file lives under
@@ -130,12 +131,15 @@ What enters is [`settle_damping_per_stiffness`](@ref), the floored
 value settling ran at, so every flown ratio below the floor shares
 one settled state.
 
+The kite's wing mass and drag enter as `_wm` and `_wcd` where set, since settling
+carries them.
+
 The aerodynamics enter the name because a structure settled under one
 mode is not equilibrium under another, the source geometry enters it
 because a state logged for one has the wrong number of points for
 another, and the course hold enters it because a state settled onto a
 held heading points somewhere else than one settled onto a held course.
-All three are left out at their default so that files written before the
+The first two are left out at their default so that files written before the
 key knew about them keep being found. The name also carries the
 SymbolicAWEModels version, which lays out the log.
 """
@@ -149,7 +153,7 @@ function settled_state_path(config::V3SettleConfig, init_row;
     st_reduction = gc.reduce_steering ?
         gc.steering_reduction : 0.0
     depower_tape = depower_percentage_to_length(
-        settled_depower(config, init_row) * 100.0;
+        flown_depower(settled_depower(config, init_row), 0.0, gc) * 100.0;
         l0_base=V3_DEPOWER_L0_BASE - dp_reduction)
     L_left, L_right = steering_percentage_to_lengths(
         init_row.steering * 100.0;
@@ -191,14 +195,16 @@ function settled_state_path(config::V3SettleConfig, init_row;
     all(iszero, beam_tag) || (suffix *= "_bb$(num_tag(beam_tag))")
     scale = kite_set.beam_joint_damping_scale
     scale == 1.0 || (suffix *= "_jd$(num_tag(scale))")
+    kite_set.wing_mass > 0 &&
+        (suffix *= "_wm$(num_tag([kite_set.wing_mass, kite_set.wing_mass_le_frac]))")
+    kite_set.wing_drag_coeff > 0 && (suffix *= "_wcd$(num_tag(kite_set.wing_drag_coeff))")
     aero_mode = resolve_aero_mode(config.kite_set)
     aero_name = isnothing(aero_mode) ? :AeroDirect : aero_mode_name(aero_mode)
     aero_name === :AeroDirect || (suffix *= "_aero$(aero_name)")
     struc_tag = splitext(basename(
         project_entry(config.project, "structural_geometry"; data_path)))[1]
     struc_tag == DEFAULT_STRUC_TAG || (suffix *= "_$(struc_tag)")
-    config.course_correction_mode === :course ||
-        (suffix *= "_hold$(config.course_correction_mode)")
+    suffix *= "_hold$(config.course_correction_mode)"
     return short_cache_path(joinpath(cache_path,
         "settled_saw$(pkgversion(SymbolicAWEModels))_$(suffix).arrow"))
 end
@@ -253,18 +259,50 @@ reinit_integrator!(sam; prn=true, lin_vsm=true) =
 """
     start_from_state!(sam, path) -> Bool
 
-Restore the state logged at `path` onto the run `sam` and push it onto its
-integrator, so a run starts where that log left off. Returns `false` when the log
-is missing or unreadable.
+[`restore_state!`](@ref) the state logged at `path` onto the run `sam` and push it onto
+its integrator, so a run starts where that log left off. Returns `false` when the log is
+missing or unreadable.
 
-Call after `init!`, which builds the integrator the restored state is pushed onto.
+Call after `init!`, not before.
 """
-function start_from_state!(sam, path)
+start_from_state!(sam, path) =
+    restore_state!(sam, path) && (reinit_integrator!(sam); true)
+
+"""
+    restore_state!(sam, path) -> Bool
+
+Restore the state logged at `path` onto the run `sam`. Where the log's length of a
+winched tether differs from the one `sam` was placed at, the tethers are laid out again
+([`lay_out_tethers!`](@ref)) and keep the placed length. Returns `false` when the log is
+missing or unreadable.
+"""
+function restore_state!(sam, path)
     state = read_state_log(path)
     isnothing(state) && return false
+    winched = [Int(i) for winch in sam.definition.winches for i in winch.tethers]
+    tether_lengths() = [run_value(sam, :tethers, i, :len) for i in winched]
+    placed_lengths = tether_lengths()
     update_from_sysstate!(sam, state)
-    reinit_integrator!(sam)
+    tether_lengths() ≈ placed_lengths ||
+        lay_out_tethers!(sam, winched, placed_lengths)
     return true
+end
+
+"""
+    lay_out_tethers!(sam, tethers, lengths)
+
+Place every tether of the run `sam` straight at its `init_stretched_length`, as
+`place!` does, keeping the rest of the run where it stands, and give each of `tethers`
+its unstretched length from `lengths` [m].
+"""
+function lay_out_tethers!(sam, tethers, lengths)
+    pose = KiteGeometry.Pose(sam)
+    KiteGeometry.apply_tether_init_stretched_lens!(sam.definition, pose)
+    SymbolicAWEModels.set_pose!(sam, pose)
+    for (i, len) in zip(tethers, lengths)
+        set_unstretched_length!(sam, i, len)
+    end
+    return sam
 end
 
 """
@@ -438,7 +476,7 @@ body-frame damping is a per-point field of the serialized
 model on purpose; it is part of the cache key for that reason.
 
 When `remake_settled_state=false` and the destination file already
-exists, the simulation is skipped and the settled geometry is
+exists and reads back, the simulation is skipped and the settled geometry is
 loaded from file; `remake_model` is the independent flag for the
 serialized equations. The cache file name encodes the settling inputs, including
 the elevation implied by the initial position and a non-default
@@ -746,7 +784,7 @@ function settle_wing(config::V3SettleConfig, init_row;
     syslog = nothing
     settle_failed = false
     settling_rebuilt = false
-    if remake_settled_state || !isfile(dest_struc)
+    if remake_settled_state || isnothing(read_state_log(dest_struc))
         try
             syslog = run_power_zone_settling!(
                 config; data_path, show_progress,
@@ -889,6 +927,24 @@ function setup_settling_model(config::V3SettleConfig;
     return sam, gc
 end
 
+"""
+    hold_velocity!(transform, rel_pos, vel) -> transform
+
+Set `transform`'s elevation and azimuth rates so that
+`reposition!(…; update_vel=true)` gives a point at `rel_pos` [m] from the
+transform's base the part of `vel` [m/s] normal to `rel_pos`.
+"""
+function hold_velocity!(transform, rel_pos, vel)
+    transform.turn_rate = 0.0
+    transform.elevation_vel, transform.azimuth_vel = 1.0, 0.0
+    vel_per_elevation_rate = KiteGeometry.spherical_spin(transform) × rel_pos
+    transform.elevation_vel, transform.azimuth_vel = 0.0, 1.0
+    vel_per_azimuth_rate = KiteGeometry.spherical_spin(transform) × rel_pos
+    transform.elevation_vel, transform.azimuth_vel =
+        Matrix([vel_per_elevation_rate vel_per_azimuth_rate]) \ vel
+    return transform
+end
+
 """Run power-zone settling initialized from flight data."""
 function run_power_zone_settling!(config::V3SettleConfig;
         data_path, show_progress,
@@ -923,6 +979,9 @@ function run_power_zone_settling!(config::V3SettleConfig;
     config.course_correction_mode in (:course, :heading) ||
         error("course_correction_mode must be :course or " *
               ":heading, got $(config.course_correction_mode)")
+    hold_course = config.course_correction_mode === :course
+    hold_course && hold_velocity!(transform, run_value(sam, :wings, 1, :pos_w) -
+        run_value(sam, :points, transform.base_point, :pos_w), data_vel)
 
     # Override initial depower if ramp is configured
     if !isnothing(config.start_depower)
@@ -965,7 +1024,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
                 set_depower!(sys, dp / 100.0, 0.0, gc)
             end
 
-            SymbolicAWEModels.reposition!(sam)
+            SymbolicAWEModels.reposition!(sam; update_vel=hold_course)
             try
                 reinit_integrator!(sam; prn=false)
             catch failure
@@ -1011,7 +1070,6 @@ function run_power_zone_settling!(config::V3SettleConfig;
             old_heading = transform.heading
             transform.heading = wrap_to_pi(old_heading + delta_heading)
 
-
             if show_progress &&
                should_report(step, config.num_steps) &&
                config.course_correction_mode === :course
@@ -1034,7 +1092,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
                     "$(config.num_steps) steps; state not saved")
 
     # Final placement on target elev/azim/heading; the loop ends on a drifted sim_step!.
-    SymbolicAWEModels.reposition!(sam)
+    SymbolicAWEModels.reposition!(sam; update_vel=hold_course)
 
     @info "Saving settled state..."
     save_state_log(sam, dest_struc)

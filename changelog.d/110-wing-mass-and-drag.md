@@ -1,0 +1,2 @@
+### Fixed
+- Every model V3Kite builds carries the kite settings' `wing_mass` and `wing_drag_coeff` on its wing nodes, set before `init!` so the run flies with them; a caller no longer spreads them itself. The PSM flight replay now flies with the parasitic drag of 0.07 its settings set, and with its 11 kg spread over the wing by chord, half on the leading edge, instead of KiteGeometry's default spread of the same mass. A settled state's cache name carries both when they are set.
