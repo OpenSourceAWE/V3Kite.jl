@@ -133,7 +133,7 @@ plots.twist[7182]     # spanwise twist vs photogrammetry, keyed by video frame
 
 <p align="center"><img src="docs/figures/flight_replay_yaw_rate_course.png" width="90%" alt="Yaw rate vs course"></p>
 
-On this window the particle-wing replay stays within about 16 m of the recorded kite for the first 6 s. It turns more slowly than the kite did and ends 36 m off. The two twist figures below are from an earlier version of the model and have not been redrawn yet ([#102](https://github.com/OpenSourceAWE/V3Kite.jl/issues/102)).
+On this window the particle-wing replay stays within about 16 m of the recorded kite for the first 6 s and ends 27 m off, 11 m off on average. Its tether force starts at 1.0 kN against 0.9 kN recorded, with no peak, and rises about a second before the recorded force does. A test runs this replay and holds it to these numbers. The two twist figures below are from an earlier version of the model and have not been redrawn yet ([#102](https://github.com/OpenSourceAWE/V3Kite.jl/issues/102)).
 
 <p align="center">
 <table><tr>
