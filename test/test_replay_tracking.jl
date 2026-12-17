@@ -30,12 +30,14 @@ kite_track(log) = [[x[end], y[end], z[end]] for (x, y, z) in
     set_data_path(v3_data_path())
     sim_name, data_name = replay_log_names(h5_path, start_utc, end_utc, kite_set.geom)
     rm.(joinpath.(v3_data_path(), [sim_name, data_name] .* ".arrow"); force = true)
-    replay_cmd = `$(Base.julia_cmd()) --project=$examples -t auto
-                  $(joinpath(examples, "flight_replay.jl"))`
+    replay_env = filter(((name, _),) -> name ∉ ("JULIA_LOAD_PATH", "JULIA_PROJECT"), ENV)
+    replay_env["V3KITE_PROJECT"] = "psm_replay"
+    # Pkg.test's load path has no @stdlib, which the examples environment loads from
+    replay_cmd = setenv(`$(Base.julia_cmd()) --project=$examples -t auto
+                         $(joinpath(examples, "flight_replay.jl"))`, replay_env)
     replay_output = tempname()
     replay_ran = open(replay_output, "w") do io
-        success(pipeline(addenv(replay_cmd, "V3KITE_PROJECT" => "psm_replay");
-                         stdout = io, stderr = io))
+        success(pipeline(replay_cmd; stdout = io, stderr = io))
     end
     replay_ran || @error "flight_replay.jl failed" output = last(read(replay_output, String),
                                                                   4000)
