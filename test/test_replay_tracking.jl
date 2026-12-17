@@ -18,11 +18,6 @@ kite_track(log) = [[x[end], y[end], z[end]] for (x, y, z) in
 
 @testset "Flight replay follows the recorded right turn" begin
     examples = joinpath(REPLAY_REPO, "examples")
-    replay_cmd = `$(Base.julia_cmd()) --project=$examples -t auto
-                  $(joinpath(examples, "flight_replay.jl"))`
-    @test success(pipeline(addenv(replay_cmd, "V3KITE_PROJECT" => "psm_replay");
-                           stdout = devnull, stderr = devnull))
-
     project = "system_psm_replay.yaml"
     kite_set = load_kite(project)
     start_utc, end_utc = replay_maneuver(load_replay(project))[2:3]
@@ -34,6 +29,17 @@ kite_track(log) = [[x[end], y[end], z[end]] for (x, y, z) in
     old_data_path = get_data_path()
     set_data_path(v3_data_path())
     sim_name, data_name = replay_log_names(h5_path, start_utc, end_utc, kite_set.geom)
+    rm.(joinpath.(v3_data_path(), [sim_name, data_name] .* ".arrow"); force = true)
+    replay_cmd = `$(Base.julia_cmd()) --project=$examples -t auto
+                  $(joinpath(examples, "flight_replay.jl"))`
+    replay_output = tempname()
+    replay_ran = open(replay_output, "w") do io
+        success(pipeline(addenv(replay_cmd, "V3KITE_PROJECT" => "psm_replay");
+                         stdout = io, stderr = io))
+    end
+    replay_ran || @error "flight_replay.jl failed" output = last(read(replay_output, String),
+                                                                  4000)
+    @test replay_ran
     sim_log, data_log = load_log(sim_name), load_log(data_name)
     set_data_path(old_data_path)
 
