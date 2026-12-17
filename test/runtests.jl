@@ -158,6 +158,12 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
             kite_set=V3KiteConfig(geom=V3Kite.V3GeomAdjustConfig(depower_offset=offset))),
             init_row; cache_path="c")
         @test offset_path(-0.1) != offset_path(0.0)
+        # Wing mass and drag change the equilibrium the wing settles into.
+        cfg_loaded = V3Kite.V3SettleConfig(kite_set=V3KiteConfig(
+            wing_mass=11.0, wing_drag_coeff=0.07))
+        path_loaded = V3Kite.settled_state_path(cfg_loaded, init_row; cache_path="c")
+        @test occursin("_wm11-0.75_wcd0.07", path_loaded)
+        @test !occursin("_wm", path_dir) && !occursin("_wcd", path_dir)
     end
 
     @testset "Replay log name holds the depower as flown" begin

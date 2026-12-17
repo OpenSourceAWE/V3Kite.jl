@@ -182,10 +182,29 @@ function load_v3_authoring(path, kite_set::V3KiteConfig; set)
 end
 
 """
+    apply_wing_mass_and_drag!(sam, kite_set::V3KiteConfig)
+
+Spread `kite_set.wing_mass` and `kite_set.wing_drag_coeff` over the wing nodes of
+`sam`'s structure, over the wing's projected area; a zero leaves the structure as it is.
+Call it before `init!`, which is when the run reads them.
+"""
+function apply_wing_mass_and_drag!(sam, kite_set::V3KiteConfig)
+    if kite_set.wing_mass > 0
+        distribute_wing_mass!(sam.definition, kite_set.wing_mass;
+                              dist=kite_set.wing_mass_le_frac)
+    end
+    if kite_set.wing_drag_coeff > 0
+        distribute_wing_drag!(sam.definition, sam.aero[1].vsm_aero.projected_area,
+                              kite_set.wing_drag_coeff)
+    end
+    return sam
+end
+
+"""
     v3_model(set, sys, kite_set::V3KiteConfig; transforms, vsm_set) -> SymbolicAWEModel
 
-A run of `sys` flown with the aero mode and backend `kite_set` picks, carrying its
-`wing_mass` and `wing_drag_coeff` ([`apply_wing_loads!`](@ref)).
+A run of `sys` flown with the aero mode and backend `kite_set` picks, its wing nodes
+carrying the wing mass and parasitic drag `kite_set` asks for.
 """
 function v3_model(set, sys, kite_set::V3KiteConfig; transforms, vsm_set)
     mode = resolve_aero_mode(kite_set)
@@ -194,23 +213,7 @@ function v3_model(set, sys, kite_set::V3KiteConfig; transforms, vsm_set)
             wing.name => mode for wing in sys.wings)
     sam = SymbolicAWEModel(set, sys; transforms, vsm_set, aero,
                            backend=kite_set.backend)
-    return apply_wing_loads!(sam, kite_set)
-end
-
-"""
-    apply_wing_loads!(sam, kite_set::V3KiteConfig) -> sam
-
-Spread `kite_set.wing_mass` over the wing nodes of the structure `sam` is built from
-([`distribute_wing_mass!`](@ref)), and `kite_set.wing_drag_coeff` over the wing's
-projected area ([`distribute_wing_drag!`](@ref)). A zero leaves the structure alone.
-"""
-function apply_wing_loads!(sam, kite_set::V3KiteConfig)
-    sys = sam.definition
-    kite_set.wing_mass > 0 &&
-        distribute_wing_mass!(sys, kite_set.wing_mass; dist=kite_set.wing_mass_le_frac)
-    kite_set.wing_drag_coeff > 0 &&
-        distribute_wing_drag!(sys, sam.aero[1].vsm_aero.projected_area,
-                              kite_set.wing_drag_coeff)
+    apply_wing_mass_and_drag!(sam, kite_set)
     return sam
 end
 
