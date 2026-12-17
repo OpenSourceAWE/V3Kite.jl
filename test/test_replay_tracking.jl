@@ -39,8 +39,8 @@ kite_track(log) = [[x[end], y[end], z[end]] for (x, y, z) in
     replay_ran = open(replay_output, "w") do io
         success(pipeline(replay_cmd; stdout = io, stderr = io))
     end
-    replay_ran || @error "flight_replay.jl failed" output = last(read(replay_output, String),
-                                                                  4000)
+    replay_ran || @error "flight_replay.jl failed" output = last(
+        read(replay_output, String), 4000)
     @test replay_ran
     sim_log, data_log = load_log(sim_name), load_log(data_name)
     set_data_path(old_data_path)
