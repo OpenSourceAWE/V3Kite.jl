@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- The flight replay names its logs after the depower tape as flown, offsets included, and in percent as the name was meant to read. Replays with different depower offsets wrote over each other's logs, so the plots could show another replay than the last one run. Logs saved before carry other names.
+- The particle-wing flight replay adds a depower offset of -0.10 to the recorded depower, refitted to the photogrammetry frame at 2 s, where it was -0.07. The simulated chord-bridle incidence there moves from -0.2° to 1.4°, against 1.8° measured, and the replay ends 27 m from the recorded kite instead of 32 m.
 - Settling from a relaxed state settles the tether length it was asked for, not
   the length the relaxation ran at: the beam replay settles the recorded 247.557 m.
 - Settling onto a recorded flight state (`course_correction_mode: course`,

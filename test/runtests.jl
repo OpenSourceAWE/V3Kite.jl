@@ -160,6 +160,12 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         @test offset_path(-0.1) != offset_path(0.0)
     end
 
+    @testset "Replay log name holds the depower as flown" begin
+        replay_name(offset) = build_replay_name("ekf_awe_2025-10-09.h5", "15:36:29.0",
+            "15:36:38.0", 39.37, 2.04, V3Kite.V3GeomAdjustConfig(depower_offset=offset))
+        @test replay_name(-0.10) != replay_name(-0.07)
+    end
+
     @testset "Default Cache Path" begin
         # Every install mode — Pkg-installed or a development checkout — caches
         # to the same scratchspace, regardless of the `data_path` argument, so
@@ -482,8 +488,10 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
 
     include("test-turbulence-injection.jl")
 
-    # Slowest of the lot: a 600-step parking run (see the file header).
+    # The two slowest: a 600-step parking run and a 9 s flight replay (see headers).
     include("test_parking_ripple.jl")
+
+    include("test_replay_tracking.jl")
 
 end
 nothing
