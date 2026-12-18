@@ -56,18 +56,18 @@ set_data_path(v3_data_path())
 kite_set = load_kite(PROJECT)
 struc_yaml = basename(struc_geometry_path(PROJECT))
 
-sam, sys = create_v3_model(PROJECT; kite_set)
-apply_kite_material!(sys, kite_set)
+sam = create_v3_model(PROJECT; kite_set)
+sys = sam.definition
 
 set_depower!(sys, DEPOWER, STEERING, kite_set.geom)
 set_steering!(sys, STEERING, kite_set.geom)
+sys.winches[1].brake = true
 
 V3Kite.with_model_cache(V3Kite.default_cache_path()) do
     init!(sam; remake=kite_set.remake_model, remake_vsm=true)
 end
-sys.winches[1].brake = true
 
-scale, steps, residual = relax_bridle!(sam, sys)
+scale, steps, residual = relax_bridle!(sam)
 scale < 1.0 && error("Bridle relaxation did not reach full stiffness " *
                      "(scale=$scale, residual=$residual)")
 
