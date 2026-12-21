@@ -445,6 +445,7 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
     include("test-default_turbulence.jl")
 
     include("test-interface.jl")
+    include("test_membrane_canopy.jl")
 
     include("test-turbulence-injection.jl")
 
