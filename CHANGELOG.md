@@ -27,6 +27,23 @@
 
 ### Fixed
 
+- The flight replay names its logs after the depower tape as flown, offsets included, and in percent as the name was meant to read. Replays with different depower offsets wrote over each other's logs, so the plots could show another replay than the last one run. Logs saved before carry other names.
+- The particle-wing flight replay adds a depower offset of -0.10 to the recorded depower, refitted to the photogrammetry frame at 2 s, where it was -0.07. The simulated chord-bridle incidence there moves from -0.2° to 1.4°, against 1.8° measured, and the replay ends 27 m from the recorded kite instead of 32 m.
+- Settling from a relaxed state settles the tether length it was asked for, not
+  the length the relaxation ran at: the beam replay settles the recorded 247.557 m.
+- Settling onto a recorded flight state (`course_correction_mode: course`,
+  the flight replays) holds the recorded velocity and releases the kite with it, on
+  the recorded course and speed. The replays start from a different state, and the
+  settled states of this mode are cached under a new name ending in `_holdcourse`.
+- The tip-line shortening of the particle replays (`reduce_tip`) also holds
+  when a settled state is loaded from the cache, as every replay does. The tip lines
+  were slack from the first step, and the replays give different results.
+- `settle_wing`, and `init` through it, settles again when the cached settled state
+  cannot be read, for example one another version wrote. It flew the unsettled
+  geometry with the settling damping before.
+- `examples/flight_replay.jl` logs the steering it applies as `steering`, not
+  `set_steering`, so the replay plots draw the simulated steering and fit its turn-rate
+  gain. The README's trajectory, time-series and turn-rate figures are redrawn.
 - `load_flight_data` skips entries of the `ekf_output` and `flight_data` groups that
   are not datasets instead of failing on them.
 - `get_row_at_distance` no longer boxes its index inside the field generator.

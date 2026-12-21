@@ -775,8 +775,9 @@ end
         depower_pct, steering_pct,
         gc::V3GeomAdjustConfig) -> String
 
-Build a descriptive log name encoding flight year, time
-window, and geometry configuration.
+Build a descriptive log name encoding flight year, time window and geometry
+configuration. `depower_pct` and `steering_pct` are the commanded settings [%]; the
+name holds the depower tape as flown, with the offsets of `gc`.
 """
 function build_replay_name(h5_path, start_utc, end_utc,
         depower_pct, steering_pct,
@@ -790,7 +791,8 @@ function build_replay_name(h5_path, start_utc, end_utc,
         gc.depower_reduction : 0.0
     st_reduction = gc.reduce_steering ?
         gc.steering_reduction : 0.0
-    dp_tape = depower_percentage_to_length(depower_pct;
+    dp_tape = depower_percentage_to_length(
+        flown_depower(depower_pct / 100.0, 0.0, gc) * 100.0;
         l0_base=V3_DEPOWER_L0_BASE - dp_reduction)
     L_left, L_right = steering_percentage_to_lengths(
         steering_pct;
@@ -816,6 +818,6 @@ function replay_log_names(h5_path, start_utc, end_utc,
     depower = occursin("2019", basename(h5_path)) ?
         (0.2564 - 0.0768 * raw_depower / 100.0) : raw_depower / 100.0
     steering = limited_data.kcu_actual_steering[1] / 100.0
-    base = build_replay_name(h5_path, start_utc, end_utc, depower, steering, gc)
+    base = build_replay_name(h5_path, start_utc, end_utc, 100depower, 100steering, gc)
     return base * "_sim", base * "_data"
 end

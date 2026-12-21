@@ -34,7 +34,7 @@ kite_settings:
     te_segments: [20, 28]        # first/last TE segment index
     reduce_depower: false        # shorten the depower tape
     depower_reduction: 0.2       # [m] taken off the depower tape
-    depower_offset: -0.07        # added to every depower command (0..1)
+    depower_offset: -0.10        # added to every depower command (0..1)
     steering_dp_offset: 0.0      # extra depower per unit |steering|
     reduce_steering: true        # shorten the steering tapes
     steering_reduction: 0.2      # [m] taken off each steering tape
