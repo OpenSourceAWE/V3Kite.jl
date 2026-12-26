@@ -17,6 +17,16 @@ cd V3Kite.jl
 ./bin/run_julia
 ```
 
+Julia 1.12, 1.13 and 1.14 are supported. `bin/install` uses the active version; for
+another one, pass its [juliaup](https://github.com/JuliaLang/juliaup) channel, such as
+the optimized build of Julia 1.14 (`juliaup add 1.14+opt`):
+
+```bash
+./bin/install +1.14+opt
+```
+
+`bin/run_julia` starts the active version, which `juliaup default 1.14+opt` changes.
+
 ## Quick Start
 
 ```bash
