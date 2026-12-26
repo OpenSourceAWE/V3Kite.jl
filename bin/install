@@ -49,7 +49,9 @@ To update all packages to their latest versions use bin/update_default_manifests
               bin/create_sys_image --update)
   +<version>, --version <version>
               install for this Julia version, e.g. +1.13, instead of the active one;
-              the juliaup default is not changed
+              the juliaup default is not changed. A channel with a suffix, such as
+              +1.14+opt, uses the manifest of its version, 1.14. If only
+              <version>+opt is installed, <version> means that channel
   -h, --help  show this message
 
 There is no docs environment in this repository, so -i does not offer to
@@ -81,6 +83,20 @@ done
 
 export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
 
+# The channels juliaup has installed, one per line (the default is marked with a leading *)
+installed_channels() {
+    juliaup status 2>/dev/null | awk 'NR > 2 { print ($1 == "*") ? $2 : $1 }'
+}
+
+# If only the +opt channel of a version is installed, use it: the same version and manifest
+if [ -n "$channel" ]; then
+    channels=$(installed_channels)
+    if ! grep -qxF -- "$channel" <<< "$channels" && grep -qxF -- "$channel+opt" <<< "$channels"; then
+        channel+=+opt
+        echo "Using the installed channel $channel."
+    fi
+fi
+
 # The Julia command; with +<version> juliaup starts that version for this run only
 julia_cmd=(julia)
 if [ -n "$channel" ]; then
@@ -103,6 +119,12 @@ fi
 active_julia() {
     "${julia_cmd[@]}" --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' \
         2>/dev/null || true
+}
+
+# The same as a juliaup channel, i.e. with +opt for an optimized build
+active_channel() {
+    "${julia_cmd[@]}" --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor,
+        endswith(dirname(Sys.BINDIR), ".opt") ? "+opt" : "")' 2>/dev/null || true
 }
 
 is_supported() {
@@ -182,20 +204,21 @@ if $interactive; then
         exit 1
     fi
 
-    # Supported Julia versions that juliaup has installed
+    # Channels of the supported Julia versions that juliaup has installed, e.g. 1.13 and 1.14+opt
     installed=()
+    channels=$(installed_channels)
     for v in "${supported[@]}"; do
-        if [ "$(julia "+$v" --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' \
-                2>/dev/null)" = "$v" ]; then
-            installed+=("$v")
-        fi
+        for c in "$v" "$v+opt"; do
+            if grep -qxF -- "$c" <<< "$channels"; then installed+=("$c"); fi
+        done
     done
 
-    if [ -n "$channel" ] && ! is_supported "$channel"; then
+    # The version of a channel such as 1.14+opt or 1.14~x64 is 1.14
+    if [ -n "$channel" ] && ! is_supported "${channel%%[+~]*}"; then
         echo "bin/install: Julia $channel is not supported, use one of: ${supported[*]}" >&2
         exit 1
     fi
-    if [ -n "$channel" ] && [ "$(active_julia)" != "$channel" ]; then
+    if [ -n "$channel" ] && [ "$(active_julia)" != "${channel%%[+~]*}" ]; then
         if ask y "Install Julia $channel with juliaup?"; then
             juliaup add "$channel"
         else
@@ -216,15 +239,16 @@ if $interactive; then
 
     active=$(active_julia)
     if [ -z "$channel" ] && { ! is_supported "$active" || [ ${#installed[@]} -gt 1 ]; }; then
-        echo "Active Julia version: ${active:-none}. Supported and installed: ${installed[*]}"
-        default=$active
+        active_ch=$(active_channel)
+        echo "Active Julia version: ${active_ch:-none}. Supported and installed: ${installed[*]}"
+        default=$active_ch
         is_supported "$active" || default=${installed[${#installed[@]}-1]}
         if ! choice=$(menu "$default" "Julia version to use in this repository:" \
                 "${installed[@]}"); then
             echo "bin/install: no Julia version selected, nothing installed." >&2
             exit 1
         fi
-        if [ "$choice" != "$active" ]; then
+        if [ "$choice" != "$active_ch" ]; then
             # Directory override: applies to this repository only
             juliaup override set "$choice"
         fi
