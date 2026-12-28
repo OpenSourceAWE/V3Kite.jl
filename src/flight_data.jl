@@ -315,8 +315,7 @@ end
 
 Pose the run `sam` as a single data row flies: the wing's elevation, azimuth and
 heading by its first transform, and the velocities of its points and bodies. Sets the
-wind, and the brake, steering and depower of its definition, which the next fresh
-`reinit!` takes into the run.
+wind, the brake, and the steering and depower tapes.
 
 # Arguments
 - `sam`: The model whose run is posed
@@ -328,7 +327,6 @@ wind, and the brake, steering and depower of its definition, which the next fres
 function update_sys_struct_from_data!(sam, row;
         extra_vel_body_x=0.0,
         config::V3GeomAdjustConfig=V3GeomAdjustConfig())
-    sys = sam.definition
     transform = sam.transforms[1]
 
     sam.set.wind_vec = KiteUtils.MVec3(row.wind_vec)
@@ -343,24 +341,22 @@ function update_sys_struct_from_data!(sam, row;
     extra_vel_w = extra_vel_body_x * R_b_w[:, 1]
     omega_b = hasproperty(row, :omega_b) ? collect(row.omega_b) : zeros(3)
     omega_w = R_b_w * omega_b
-    wing_pos = run_value(sam, :wings, 1, :pos_w)
-    for i in eachindex(sys.points)
-        pos = run_value(sam, :points, i, :pos_w)
+    wing_pos = sam.wings[1].pos_w
+    for i in eachindex(sam.points)
+        pos = sam.points[i].pos_w
         transform_frac = pos ⋅ normalize(wing_pos) / norm(wing_pos)
-        set_run_value!(sam, :points, i, :vel_w, transform_frac *
-            (data_vel + extra_vel_w + cross(omega_w, pos - wing_pos)))
+        sam.points[i].vel_w = transform_frac *
+            (data_vel + extra_vel_w + cross(omega_w, pos - wing_pos))
     end
     # A beam wing's nodes ride the bodies, so the imposed state needs them to carry it too.
-    for b in eachindex(sys.bodies)
-        pos = run_value(sam, :bodies, b, :pos_w)
-        set_run_value!(sam, :bodies, b, :vel_w,
-                       data_vel + extra_vel_w + cross(omega_w, pos - wing_pos))
-        set_run_value!(sam, :bodies, b, :ω_b,
-                       run_value(sam, :bodies, b, :R_b_to_w)' * omega_w)
+    for b in eachindex(sam.bodies)
+        pos = sam.bodies[b].pos_w
+        sam.bodies[b].vel_w = data_vel + extra_vel_w + cross(omega_w, pos - wing_pos)
+        sam.bodies[b].ω_b = sam.bodies[b].R_b_to_w' * omega_w
     end
 
-    sys.winches[1].brake = true
-    set_controls!(sys, row.steering, row.depower, config)
+    sam.winches[1].brake = true
+    set_controls!(sam, row.steering, row.depower, config)
 end
 
 """

@@ -320,9 +320,9 @@ function build_v3_model(project; data_path=nothing, remake_model=nothing,
             error("init_mode is :relaxed_state but no init_state is set in " *
                   "the kite_settings of $project")
         sam = create_v3_model(project; data_path, kite_set)
-        set_depower!(sam.definition, set.depower / 100.0, 0.0, kite_set.geom)
-        set_steering!(sam.definition, 0.0, kite_set.geom)
-        sam.definition.winches[1].brake = kite_set.brake
+        set_depower!(sam, set.depower / 100.0, 0.0, kite_set.geom)
+        set_steering!(sam, 0.0, kite_set.geom)
+        sam.winches[1].brake = kite_set.brake
         # without this, init!'s model binary lands in data_path, unswept by bin/delete_cache_files
         with_model_cache(default_cache_path(data_path)) do
             SymbolicAWEModels.init!(sam; remake=remake_model,
@@ -350,6 +350,6 @@ function build_v3_model(project; data_path=nothing, remake_model=nothing,
         depower=set.depower / 100.0, wind_vec=[set.v_wind, 0.0, 0.0],
         data_path, remake_model, remake_settled_state)
     failed && error("Settling failed for $project")
-    set_run_value!(sam, :winches, 1, :brake, kite_set.brake)
+    sam.winches[1].brake = kite_set.brake
     return sam
 end

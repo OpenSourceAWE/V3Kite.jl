@@ -101,7 +101,7 @@ sam, _settle_log, settle_failed = settle_wing(settle_config;
     position, velocity, heading,
     steering = 0.0, depower = UP, wind_vec)
 settle_failed && error("Settling failed")
-set_run_value!(sam, :winches, 1, :brake, true)
+sam.winches[1].brake = true
 
 dt = 1.0 / FPS
 display_interval = max(1, round(Int, FPS / DISPLAY_FPS))
@@ -183,7 +183,7 @@ else
 end
 
 wing_points = [i for i in eachindex(sam.definition.points)
-               if run_value(sam, :points, i, :is_wing_node)]
+               if sam.points[i].is_wing_node]
 
 @info "Starting real-time simulation..." dt FPS
 start_time = time()
@@ -234,7 +234,7 @@ try
 
         if step % (FPS * 5) == 0
             avg_pos = mean(
-                [run_value(sam, :points, i, :pos_w) for i in wing_points])
+                [sam.points[i].pos_w for i in wing_points])
             @printf(
                 "  t=%.1fs z=%.1fm st=%.1f%% dp=%.1f%%\n",
                 t, avg_pos[3], steering_pct[],

@@ -170,11 +170,9 @@ end
 World positions `positions_w` [m], by default every point of the run `sam`, in the
 wing's body frame of `sam` with the KCU (point 1) as origin.
 """
-function kcu_body_positions(sam, positions_w=run_value.(Ref(sam), :points,
-                                                       eachindex(sam.definition.points),
-                                                       :pos_w))
+function kcu_body_positions(sam, positions_w=getproperty.(sam.points, :pos_w))
     R_w_b = V3Kite.calc_R_b_w(sam)'
-    kcu = run_value(sam, :points, 1, :pos_w)
+    kcu = sam.points[1].pos_w
     return [R_w_b * (pos_w - kcu) for pos_w in positions_w]
 end
 
@@ -280,7 +278,7 @@ function V3Kite.plot_body_frame_local(sams;
 
         pos_b = kcu_body_positions(sam)
         wing_pts = [i for i in eachindex(definition.points)
-                    if run_value(sam, :points, i, :is_wing_node)]
+                    if sam.points[i].is_wing_node]
 
         if show_twist
             span_ys = Float64[]
@@ -390,7 +388,7 @@ function V3Kite.plot_body_frame_local(sams;
     # Plot extra points with connections (use first struct's wing for transform)
     if !isnothing(extra_points) && !isnothing(extra_groups)
         R_w_b = V3Kite.calc_R_b_w(structs[1])'
-        kcu = run_value(structs[1], :points, 1, :pos_w)
+        kcu = structs[1].points[1].pos_w
         extra_body = [R_w_b * (collect(p) - kcu) for p in extra_points]
 
         if dir == :top
@@ -709,7 +707,7 @@ function V3Kite.plot_twist_dist(sams;
     # Photogrammetry AoA
     if !isnothing(extra_points) &&
             !isnothing(extra_groups)
-        wing_pos = run_value(structs[1], :wings, 1, :pos_w)
+        wing_pos = structs[1].wings[1].pos_w
         R_w_b = V3Kite.calc_R_b_w(structs[1])'
         extra_body = [R_w_b * (collect(p) - wing_pos)
                       for p in extra_points]

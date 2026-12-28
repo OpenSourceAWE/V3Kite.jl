@@ -105,8 +105,8 @@ function load_extra_points(csv_path::String,
     T = nothing
     if !isnothing(sam)
         # Sim reference: points 10, 12 (center LE)
-        sim_p10 = collect(run_value(sam, :points, 10, :pos_w))
-        sim_p12 = collect(run_value(sam, :points, 12, :pos_w))
+        sim_p10 = collect(sam.points[10].pos_w)
+        sim_p12 = collect(sam.points[12].pos_w)
         sim_le_center = (sim_p10 + sim_p12) / 2
 
         # Direction vectors: z exact from camera→CR,

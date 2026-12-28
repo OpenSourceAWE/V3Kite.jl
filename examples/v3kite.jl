@@ -72,7 +72,7 @@ for step in 1:n_steps
     t = step * dt
 
     target_rad = max_heading_rad * sin(angular_freq * t)
-    measured = run_value(sam, :wings, 1, :heading)
+    measured = sam.wings[1].heading
     schedule_heading_pid!(pid, heading, t, sys_state.v_app, target_rad, measured)
     steering = nominal_steering + pid(target_rad, measured, 0.0)
     sys_state.bearing = target_rad

@@ -83,8 +83,8 @@ Initialize the first winch's torque of the run `sam` from its current tether for
 as its `set_value`, and return it.
 """
 function init_winch_torque!(sam)
-    torque = force_to_torque(norm(run_value(sam, :winches, 1, :force)), sam)
-    set_run_value!(sam, :winches, 1, :set_value, torque)
+    torque = force_to_torque(norm(sam.winches[1].force), sam)
+    sam.winches[1].set_value = torque
     return torque
 end
 
@@ -101,8 +101,8 @@ with the reel-out direction — scaling it would make the intended compliance
 direction- and speed-dependent instead of a plain fraction of the tether force.
 """
 function force_to_torque(force, sam; ff_scale=1.0)
-    winch(quantity) = run_value(sam, :winches, 1, quantity)
-    return -ff_scale * winch(:drum_radius) / winch(:gear_ratio) * force + winch(:friction)
+    winch = sam.winches[1]
+    return -ff_scale * winch.drum_radius / winch.gear_ratio * force + winch.friction
 end
 
 """
@@ -129,15 +129,15 @@ Wing drag force [N]: VSM aero drag plus parasitic drag
 from the wing nodes.
 """
 function compute_drag(sam)
-    va_b = run_value(sam, :wings, 1, :va_b)
+    va_b = sam.wings[1].va_b
     v_app = norm(va_b)
     v_app < 1e-6 && return 0.0
     va_hat_b = va_b / v_app
 
     # VSM drag component (body frame → scalar)
-    vsm_drag = dot(run_value(sam, :wings, 1, :aero_force_b), va_hat_b)
+    vsm_drag = dot(sam.wings[1].aero_force_b, va_hat_b)
 
-    wing_points = filter(i -> run_value(sam, :points, i, :is_wing_node),
+    wing_points = filter(i -> sam.points[i].is_wing_node,
                          eachindex(sam.definition.points))
     va_hat_w = calc_R_b_w(sam) * va_hat_b
     return vsm_drag + dot(point_drag(sam, wing_points), va_hat_w)
@@ -149,7 +149,7 @@ end
 Sum of the parasitic drag forces [N] of the points `idxs` of the run `sam`, world frame.
 """
 point_drag(sam, idxs) =
-    sum((run_value(sam, :points, i, :drag_force) for i in idxs); init=zeros(3))
+    sum((sam.points[i].drag_force for i in idxs); init=zeros(3))
 
 """
     compute_drag_coeff(sam) -> Float64
@@ -159,7 +159,7 @@ from the wing nodes. Together with tether, bridle, and
 KCU drag coefficients, the four sum to the total CD.
 """
 function compute_drag_coeff(sam)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return 0.0
+    norm(sam.wings[1].va_b) < 1e-6 && return 0.0
     _, q_ref = drag_coeff_ref(sam)
     return compute_drag(sam) / q_ref
 end
@@ -171,11 +171,11 @@ Compute lift force [N] from the first wing's aero force
 component perpendicular to the apparent wind direction.
 """
 function compute_lift(sam)
-    va_b = run_value(sam, :wings, 1, :va_b)
+    va_b = sam.wings[1].va_b
     v_app = norm(va_b)
     v_app < 1e-6 && return 0.0
     va_hat = va_b / v_app
-    aero_force_b = run_value(sam, :wings, 1, :aero_force_b)
+    aero_force_b = sam.wings[1].aero_force_b
     return norm(aero_force_b - dot(aero_force_b, va_hat) * va_hat)
 end
 
@@ -190,11 +190,11 @@ wing drag from `compute_drag`, this gives the total system
 drag (see `total_drag`).
 """
 function compute_tether_drag(sam)
-    va_b = run_value(sam, :wings, 1, :va_b)
+    va_b = sam.wings[1].va_b
     v_app = norm(va_b)
     v_app < 1e-6 && return 0.0
     va_hat_w = calc_R_b_w(sam) * (va_b / v_app)
-    other_points = filter(i -> !run_value(sam, :points, i, :is_wing_node),
+    other_points = filter(i -> !sam.points[i].is_wing_node,
                           eachindex(sam.definition.points))
     return dot(point_drag(sam, other_points), va_hat_w)
 end
@@ -207,7 +207,7 @@ component perpendicular to the apparent wind direction,
 normalized by `q_inf * A_proj`. Uses `rho = 1.225 kg/m³`.
 """
 function compute_lift_coeff(sam)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return 0.0
+    norm(sam.wings[1].va_b) < 1e-6 && return 0.0
     _, q_ref = drag_coeff_ref(sam)
     return compute_lift(sam) / q_ref
 end
@@ -248,7 +248,7 @@ Returns `Inf` when there is no apparent wind at all, so every ratio
 formed against it is `NaN`.
 """
 function drag_floor(sam; cd_min = LD_CD_MIN)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return Inf
+    norm(sam.wings[1].va_b) < 1e-6 && return Inf
     _, q_ref = drag_coeff_ref(sam)
     return cd_min * q_ref
 end
@@ -261,7 +261,7 @@ apparent-wind unit vector (body frame) and dynamic pressure
 times projected area.
 """
 function drag_coeff_ref(sam)
-    va_b = run_value(sam, :wings, 1, :va_b)
+    va_b = sam.wings[1].va_b
     v_app = norm(va_b)
     va_hat_b = va_b / v_app
     A_proj = calculate_projected_area(sam.aero[1].vsm_wing)
@@ -289,7 +289,7 @@ projected onto the kite apparent wind and normalized by
 `q * A_proj`.
 """
 function compute_tether_drag_coeff(sam)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return 0.0
+    norm(sam.wings[1].va_b) < 1e-6 && return 0.0
     return point_drag_cd(sam, tether_point_idxs(sam.definition))
 end
 
@@ -301,11 +301,11 @@ points (excluding KCU / point 1), normalized by
 `q * A_proj`.
 """
 function compute_bridle_drag_coeff(sam)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return 0.0
+    norm(sam.wings[1].va_b) < 1e-6 && return 0.0
     tether_pts = Set(tether_point_idxs(sam.definition))
     bridle_idxs = [i for i in eachindex(sam.definition.points)
                    if i != 1 && !(i in tether_pts) &&  # 1 is the KCU
-                      !run_value(sam, :points, i, :is_wing_node)]
+                      !sam.points[i].is_wing_node]
     return point_drag_cd(sam, bridle_idxs)
 end
 
@@ -316,7 +316,7 @@ KCU drag coefficient from point 1's drag force,
 normalized by `q * A_proj`.
 """
 function compute_kcu_drag_coeff(sam)
-    norm(run_value(sam, :wings, 1, :va_b)) < 1e-6 && return 0.0
+    norm(sam.wings[1].va_b) < 1e-6 && return 0.0
     return point_drag_cd(sam, (1,))
 end
 
@@ -327,7 +327,7 @@ Mean force of trailing-edge-connected segments (indices
 3, 5, 7, …, 21).
 """
 function mean_te_segment_force(sam)
-    return mean(run_value(sam, :segments, i, :force) for i in 3:2:21)
+    return mean(sam.segments[i].force for i in 3:2:21)
 end
 
 """
@@ -350,7 +350,7 @@ end
 Chord reference point from points 10-13 of the run `sam`.
 """
 function chord_ref_mid(sam; frac=0.3)
-    pos(i) = run_value(sam, :points, i, :pos_w)
+    pos(i) = sam.points[i].pos_w
     return chord_ref_mid(pos(10), pos(11), pos(12), pos(13); frac)
 end
 
@@ -372,7 +372,7 @@ end
 Convenience wrapper reading the apparent wind of the run `sam`.
 """
 function compute_kite_aoa(sam)
-    v_app_b = run_value(sam, :wings, 1, :va_b)
+    v_app_b = sam.wings[1].va_b
     return atan(v_app_b[3], v_app_b[1])
 end
 
@@ -385,7 +385,7 @@ as x-axis with the body spanwise y-axis to form the
 reference frame.
 """
 function compute_wing_incidence(sam)
-    pos(i) = run_value(sam, :points, i, :pos_w)
+    pos(i) = sam.points[i].pos_w
     le_3, te_3, le_4, te_4 = pos(10), pos(11), pos(12), pos(13)
     R_b_w = calc_R_b_w(sam)
     y_body = R_b_w[:, 2]
@@ -393,7 +393,7 @@ function compute_wing_incidence(sam)
         normalize(te_3 - le_3) +
         normalize(te_4 - le_4))
     z_chord = normalize(cross(chord_w, y_body))
-    v_app_w = R_b_w * run_value(sam, :wings, 1, :va_b)
+    v_app_w = R_b_w * sam.wings[1].va_b
     return atan(
         dot(v_app_w, z_chord),
         dot(v_app_w, chord_w))
@@ -445,7 +445,7 @@ function wing_station_chords(sam, wing_idx=1)
                                             SymbolicAWEModels.wing_frame(sam, wing_idx))
     body_pos(i) = R_w_b' * (positions[i] - origin)
     stations = NamedTuple[]
-    for station_idx in run_value(sam, :wings, wing_idx, :station_idxs)
+    for station_idx in sam.wings[wing_idx].station_idxs
         idxs = sam.definition.spanwise_stations[station_idx].points
         length(idxs) < 2 && continue
         le = body_pos(argmin(i -> body_pos(i)[1], idxs))
@@ -525,7 +525,7 @@ the NED body-frame z-down convention used by the EKF.
 """
 function compute_bridle_euler(sam)
     mid_w = chord_ref_mid(sam)
-    z_br = normalize(run_value(sam, :points, 1, :pos_w) - mid_w)
+    z_br = normalize(sam.points[1].pos_w - mid_w)
     R_b_w = calc_R_b_w(sam)
     y_br = R_b_w[:, 2]
     x_br = normalize(cross(y_br, z_br))
@@ -555,7 +555,7 @@ function compute_bridle_pitch_angle(sam)
 end
 
 function compute_bridle_pitch_angle(sam, R_b_w)
-    kcu_w = run_value(sam, :points, 1, :pos_w)
+    kcu_w = sam.points[1].pos_w
     qc_w = chord_ref_mid(sam)
     v_tether_w = normalize(kcu_w)
     v_bridle_w = normalize(qc_w - kcu_w)
@@ -576,12 +576,12 @@ points 2:21.
 """
 function compute_cop_x(sam)
     R_w_b = calc_R_b_w(sam)'
-    wing_pos = run_value(sam, :wings, 1, :pos_w)
+    wing_pos = sam.wings[1].pos_w
     total_force = 0.0
     weighted_x = 0.0
     for i in 2:21
-        f = norm(run_value(sam, :points, i, :aero_force_b))
-        pos_b = R_w_b * (run_value(sam, :points, i, :pos_w) - wing_pos)
+        f = norm(sam.points[i].aero_force_b)
+        pos_b = R_w_b * (sam.points[i].pos_w - wing_pos)
         weighted_x += pos_b[1] * f
         total_force += f
     end

@@ -57,11 +57,10 @@ kite_set = load_kite(PROJECT)
 struc_yaml = basename(struc_geometry_path(PROJECT))
 
 sam = create_v3_model(PROJECT; kite_set)
-sys = sam.definition
 
-set_depower!(sys, DEPOWER, STEERING, kite_set.geom)
-set_steering!(sys, STEERING, kite_set.geom)
-sys.winches[1].brake = true
+set_depower!(sam, DEPOWER, STEERING, kite_set.geom)
+set_steering!(sam, STEERING, kite_set.geom)
+sam.winches[1].brake = true
 
 V3Kite.with_model_cache(V3Kite.default_cache_path()) do
     init!(sam; remake=kite_set.remake_model, remake_vsm=true)

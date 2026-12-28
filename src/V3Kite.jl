@@ -33,7 +33,7 @@ import KiteUtils: calc_elevation, calc_heading, calc_course
 
 # Re-export commonly used types from SymbolicAWEModels
 export SymbolicAWEModel, SystemDefinition, Logger, SysState
-export load_authoring, run_value, set_run_value!, set_data_path, get_data_path
+export load_authoring, run_value, set_data_path, get_data_path
 export init!, next_step!, update_sys_state!, log!, save_log, load_log, replay
 export PARTICLE_DYNAMICS, RIGID_DYNAMICS, AeroDirect, ContinuousAero
 export AeroPressure, KernelBackend, MonolithBackend

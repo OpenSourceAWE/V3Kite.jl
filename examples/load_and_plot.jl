@@ -103,11 +103,11 @@ end
 function print_and_plot_wing(lg, sam; is_print=false)
     lg_last = lg.syslog[end]
     V3Kite.SymbolicAWEModels.update_from_sysstate!(sam, lg_last)
-    origin_w = collect(run_value(sam, :wings, 1, :pos_w))
+    origin_w = collect(sam.wings[1].pos_w)
     R_b_w = V3Kite.SymbolicAWEModels.quaternion_to_rotation_matrix(
         lg_last.orient)
     wing_point_idxs = [i for i in eachindex(sam.definition.points)
-                       if run_value(sam, :points, i, :is_wing_node)]
+                       if sam.points[i].is_wing_node]
 
     # 2D scatter plots of wing nodes in body frame
     xs_b, ys_b, zs_b = Float64[], Float64[], Float64[]

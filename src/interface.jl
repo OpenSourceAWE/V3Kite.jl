@@ -113,7 +113,7 @@ end
 Return the current unstretched tether length [m].
 """
 function unstretched_length(s::V3KITE)
-    run_value(s.sam, :tethers, 1, :len)
+    s.sam.tethers[1].len
 end
 
 """
@@ -140,7 +140,7 @@ Return the centre-of-pressure position of the kite from the four mid-span wing p
 is weighted 0.7 × LE + 0.3 × TE, then averaged over both sides.
 """
 function pos_kite(s::V3KITE)
-    pos(i) = run_value(s.sam, :points, i, :pos_w)
+    pos(i) = s.sam.points[i].pos_w
     (0.7 .* pos(10) .+ 0.3 .* pos(11) .+ 0.7 .* pos(12) .+ 0.3 .* pos(13)) ./ 2
 end
 
@@ -151,7 +151,7 @@ Return the current stretched tether length [m] from the model's
 `stretched_len` field for the primary tether.
 """
 function tether_length(s::V3KITE)
-    run_value(s.sam, :tethers, 1, :stretched_len)
+    s.sam.tethers[1].stretched_len
 end
 
 """
@@ -305,7 +305,7 @@ the run of its first wing. If `neg_azimuth=true`, return
 the course using the negated azimuth sign convention.
 """
 function calc_course(s::V3KITE; neg_azimuth=false)
-    course = run_value(s.sam, :wings, 1, :course)
+    course = s.sam.wings[1].course
     neg_azimuth ? -course : course
 end
 
@@ -325,7 +325,7 @@ end
 Return the absolute value of the force at the winch as calculated during the last timestep.
 """
 function winch_force(s::V3KITE)
-    norm(run_value(s.sam, :winches, 1, :force))
+    norm(s.sam.winches[1].force)
 end
 
 """
@@ -333,7 +333,7 @@ end
 
 Return the current reel-out speed of the winch in m/s.
 """
-reel_out_speed(s::V3KITE) = run_value(s.sam, :winches, 1, :vel)
+reel_out_speed(s::V3KITE) = s.sam.winches[1].vel
 
 """
     drum_params(s::V3KITE) -> (drum_radius, gear_ratio, friction)
@@ -343,8 +343,8 @@ numbers WinchControllers.jl's torque controllers need. `friction` is a runtime
 value, not a setting: it flips sign with the reel-out direction.
 """
 function drum_params(s::V3KITE)
-    winch(quantity) = run_value(s.sam, :winches, 1, quantity)
-    return winch(:drum_radius), winch(:gear_ratio), winch(:friction)
+    winch = s.sam.winches[1]
+    return winch.drum_radius, winch.gear_ratio, winch.friction
 end
 
 """
@@ -362,7 +362,7 @@ end
 Return the scalar spring forces [N] of the first tether's segments.
 """
 spring_forces(s::V3KITE) =
-    [run_value(s.sam, :segments, segment, :force)
+    [s.sam.segments[segment].force
      for segment in s.sam.definition.tethers[1].segments]
 
 # ============================ High-level interface ============================ #
@@ -531,7 +531,7 @@ function init(v_wind_gnd, l_tether;
     end
 
     # The serialized `set_value` is stale: releasing the brake alone steps at t = 0.
-    set_run_value!(sam, :winches, 1, :brake, false)
+    sam.winches[1].brake = false
     init_winch_torque!(sam)
 
     set = sam.set
@@ -591,7 +591,7 @@ function apply_turbulence!(s::V3KITE)
     s.set.use_turbulence > 0 || return false
     ud = upwind_dir(s.wind_vec_mean)
     isfinite(ud) || return false
-    pos = run_value(s.sam, :wings, 1, :pos_w)
+    pos = s.sam.wings[1].pos_w
     v_turb, _ = calc_turbulent_wind(s.am, pos, s.sys_state.time; upwind_dir = ud)
     # 10 m clamp mirrors the one calc_turbulent_wind/get_wind apply internally.
     s.set.wind_vec = v_turb / calc_wind_factor(s.am, max(pos[3], 10.0))

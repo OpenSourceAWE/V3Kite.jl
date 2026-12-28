@@ -57,24 +57,23 @@ replay.year == 2019 && (kite_set.geom.depower_offset = replay.depower_offset_201
 function update_vel_from_csv!(sam, row,
         gc::V3GeomAdjustConfig;
         heading_correction=0.0)
-    sys = sam.definition
     sam.set.wind_vec = KiteUtils.MVec3(row.wind_vec)
 
     # CSV steering (positive = right turn)
     steering = clamp(row.steering, -1.0, 1.0)
-    set_steering!(sys,
+    set_steering!(sam,
         steering * replay.steering_multiplier +
             heading_correction, gc;
         min_l0=0.01)
 
     # Speed-controlled winch
-    sys.winches[1].brake = true
-    set_run_value!(sam, :winches, 1, :vel, row.tether_vel)
+    sam.winches[1].brake = true
+    sam.winches[1].vel = row.tether_vel
     set_unstretched_length!(sam, 1, row.tether_len)
 
     # Depower from CSV (returns adjusted dp)
     eff_depower = set_depower!(
-        sys, row.depower, row.steering, gc)
+        sam, row.depower, row.steering, gc)
 
     eff_steering = steering * replay.steering_multiplier +
         heading_correction
@@ -323,8 +322,8 @@ function run_physics_replay(h5_path;
     end
 
     sim_cum_dist = 0.0
-    wing(quantity) = run_value(sam, :wings, 1, quantity)
-    prev_sim_pos = wing(:pos_w)
+    wing = sam.wings[1]
+    prev_sim_pos = wing.pos_w
 
     step = 0
     sim_time = 0.0
@@ -344,7 +343,7 @@ function run_physics_replay(h5_path;
 
         if step == 1
             sim_time = row.time
-            prev_sim_pos = wing(:pos_w)
+            prev_sim_pos = wing.pos_w
         end
 
         if replay.distance_based_steering
@@ -360,7 +359,7 @@ function run_physics_replay(h5_path;
         data_heading = calc_csv_heading(
             phys_row.roll, phys_row.pitch,
             phys_row.yaw, data_pos_enu)
-        sim_heading = wing(:heading)
+        sim_heading = wing.heading
         heading_error = wrap_to_pi(
             data_heading - sim_heading)
         heading_correction = heading_pid(
@@ -369,8 +368,8 @@ function run_physics_replay(h5_path;
         # Lateral position feedback
         data_pos = [phys_row.x, phys_row.y,
             phys_row.z]
-        sim_pos = wing(:pos_w)
-        body_y_world = wing(:R_b_to_w)[:, 2]
+        sim_pos = wing.pos_w
+        body_y_world = wing.R_b_to_w[:, 2]
         lateral_error = dot(
             sim_pos - data_pos, body_y_world)
         lateral_correction = lateral_pid(
@@ -401,7 +400,7 @@ function run_physics_replay(h5_path;
             error("wind_vec mismatch at step $step")
         end
 
-        cur_sim_pos = wing(:pos_w)
+        cur_sim_pos = wing.pos_w
         sim_cum_dist += norm(
             cur_sim_pos - prev_sim_pos)
         prev_sim_pos = cur_sim_pos
@@ -409,13 +408,13 @@ function run_physics_replay(h5_path;
 
         if step % n_substeps == 0
             for i in (4, 5)
-                f = run_value(sam, :points, i, :aero_force_b)[2]
+                f = sam.points[i].aero_force_b[2]
                 if f < 0.0
                     @warn "Aero y-force negative" point=i force=round(f, digits=2)
                 end
             end
             for i in (18, 19)
-                f = run_value(sam, :points, i, :aero_force_b)[2]
+                f = sam.points[i].aero_force_b[2]
                 if f > 0.0
                     @warn "Aero y-force positive" point=i force=round(f, digits=2)
                 end

@@ -346,8 +346,8 @@ settled_depower(config::V3SettleConfig, init_row) =
 """
     apply_settled_state!(sam, config, init_row, path) -> Bool
 
-Restore the state settled at `init_row` from `path` into the run `sam`, and give its
-definition the tapes, first transform and damping that settling ended on, so a
+Restore the state settled at `init_row` from `path` into the run `sam`, and give it
+the tapes, first transform and damping that settling ended on, so a
 `reposition!` or a fresh `reinit!` keeps the settled wing. Returns `false` when the file
 is missing or unreadable, so the caller can fall back to the source geometry rather
 than crash.
@@ -356,7 +356,7 @@ function apply_settled_state!(sam, config::V3SettleConfig, init_row, path)
     settled = read_state_log(path)
     isnothing(settled) && return false
     update_from_sysstate!(sam, settled)
-    set_controls!(sam.definition, init_row.steering, settled_depower(config, init_row),
+    set_controls!(sam, init_row.steering, settled_depower(config, init_row),
                   config.kite_set.geom)
     heading = SymbolicAWEModels.calc_heading(sam)[1]
     aim_transform!(sam.transforms[1], init_row; heading)
@@ -399,7 +399,7 @@ definition starts in that pose.
 function set_design_pose!(sam::SymbolicAWEModel)
     pose = Pose(sam)
     bodies = eachindex(sam.definition.bodies)
-    own_com_b = [run_value(sam, :bodies, b, :extra_com_offset_b) for b in bodies]
+    own_com_b = [sam.bodies[b].extra_com_offset_b for b in bodies]
     design = Pose(sam.definition)
     for (idx, pos) in enumerate(pose.pos)
         design.pos[idx] = pos
@@ -506,12 +506,11 @@ Every segment's stiffness and damping in the run `sam`, captured before a relaxa
 scales them. Errors on a callable force law, which has no scalar to scale.
 """
 function segment_stiffness_baseline(sam)
-    segments = eachindex(sam.definition.segments)
-    stiffness = [run_value(sam, :segments, i, :unit_stiffness) for i in segments]
+    stiffness = [segment.unit_stiffness for segment in sam.segments]
     all(value -> value isa Real, stiffness) || error(
         "relax_bridle!: a segment carries a callable unit_stiffness, which " *
         "cannot be scaled; relax the geometry with linear springs instead.")
-    return stiffness, [run_value(sam, :segments, i, :unit_damping) for i in segments]
+    return stiffness, [segment.unit_damping for segment in sam.segments]
 end
 
 """
@@ -522,35 +521,44 @@ baseline.
 """
 function scale_segment_stiffness!(sam, baseline, scale)
     stiffness, damping = baseline
-    for i in eachindex(stiffness)
-        set_run_value!(sam, :segments, i, :unit_stiffness, stiffness[i] * scale)
-        set_run_value!(sam, :segments, i, :unit_damping, damping[i] * scale)
+    for (i, segment) in enumerate(sam.segments)
+        segment.unit_stiffness = stiffness[i] * scale
+        segment.unit_damping = damping[i] * scale
     end
     return nothing
 end
 
 """
-    damping_snapshot(sam, collection) -> Vector{Tuple}
+    relaxation_dampings(sam, config) -> Vector{NamedTuple}
 
-The world- and body-frame damping of every point or body (`collection` `:points` or
-`:bodies`) of the run `sam`, so a relaxation can hand them back when it is done.
+The dampings a relaxation of `sam` raises: the `items` and the `quantity` of them, the
+`own` value of each item, to hand back when it is done, and the damping they are `raised`
+to. Only points and bodies that move on their own have a damping: a point riding a body or
+tube and the body of a particle wing have none.
 """
-damping_snapshot(sam, collection) =
-    [(run_value(sam, collection, i, :world_frame_damping),
-      run_value(sam, collection, i, :body_frame_damping))
-     for i in eachindex(getproperty(sam.definition, collection))]
+function relaxation_dampings(sam, config)
+    points = sam.points[SymbolicAWEModels.point_type.(sam.definition.points) .==
+                        SymbolicAWEModels.DYNAMIC]
+    bodies = filter(body -> body.dynamics_type == SymbolicAWEModels.RIGID_DYNAMICS,
+                    sam.bodies)
+    return [(; items, quantity, own=getproperty.(items, quantity), raised)
+            for (items, quantity, raised) in (
+                (points, :world_frame_damping, config.world_damping),
+                (bodies, :world_frame_damping, config.body_damping),
+                (bodies, :body_frame_damping, config.body_damping))]
+end
 
 """
-    raise_damping!(sam, collection, saved, world, body)
+    raise_damping!(dampings, fraction)
 
-Hold the damping of every point or body of the run `sam` at `world`/`body`, or at
-the value it started with where that is already larger. `world`/`body` at zero
-restores the snapshot.
+Hold each of the [`relaxation_dampings`](@ref) at `fraction` of its raised value, or at
+the item's own value where that is larger. A `fraction` of zero hands the own values back.
 """
-function raise_damping!(sam, collection, saved, world, body)
-    for (i, (saved_world, saved_body)) in enumerate(saved)
-        set_run_value!(sam, collection, i, :world_frame_damping, max.(saved_world, world))
-        set_run_value!(sam, collection, i, :body_frame_damping, max.(saved_body, body))
+function raise_damping!(dampings, fraction)
+    for (; items, quantity, own, raised) in dampings
+        for (item, own_value) in zip(items, own)
+            setproperty!(item, quantity, max.(own_value, raised * fraction))
+        end
     end
     return nothing
 end
@@ -583,7 +591,7 @@ implicit solver unable to complete even one step. Softening the springs brings
 that into a range it can integrate; the ramp is gated on the residual falling
 below `config.settled_tol` rather than run on a fixed schedule, because raising
 the stiffness before the knots have moved just puts the strain energy back.
-`config.world_damping` is applied to every point for the duration so the knots
+`config.world_damping` is applied to every moving point for the duration so the knots
 settle instead of ringing, and `config.body_damping` to every body in both
 frames: a beam wing carries most of its mass in bodies, whose rigid-body motion
 nothing else damps. Both decay away over the hold phase before returning.
@@ -593,10 +601,8 @@ number of steps taken and the final residual.
 """
 function relax_bridle!(sam, config::V3RelaxConfig=V3RelaxConfig(); prn::Bool=true)
     baseline = segment_stiffness_baseline(sam)
-    saved_points = damping_snapshot(sam, :points)
-    saved_bodies = damping_snapshot(sam, :bodies)
-    raise_damping!(sam, :points, saved_points, config.world_damping, 0.0)
-    raise_damping!(sam, :bodies, saved_bodies, config.body_damping, config.body_damping)
+    dampings = relaxation_dampings(sam, config)
+    raise_damping!(dampings, 1.0)
 
     scale = config.start_scale
     scale_segment_stiffness!(sam, baseline, scale)
@@ -621,10 +627,7 @@ function relax_bridle!(sam, config::V3RelaxConfig=V3RelaxConfig(); prn::Bool=tru
     scale_segment_stiffness!(sam, baseline, 1.0)
     if scale >= 1.0
         for hold in 1:config.hold_steps
-            decay = 1.0 - hold / config.hold_steps
-            raise_damping!(sam, :points, saved_points, config.world_damping * decay, 0.0)
-            raise_damping!(sam, :bodies, saved_bodies,
-                config.body_damping * decay, config.body_damping * decay)
+            raise_damping!(dampings, 1.0 - hold / config.hold_steps)
             try
                 next_step!(sam; dt=config.dt,
                     vsm_interval=config.hold_vsm_interval)
@@ -637,8 +640,7 @@ function relax_bridle!(sam, config::V3RelaxConfig=V3RelaxConfig(); prn::Bool=tru
                 @info "relax_bridle! holding" hold residual=relax_residual(sam)
         end
     end
-    raise_damping!(sam, :points, saved_points, 0.0, 0.0)
-    raise_damping!(sam, :bodies, saved_bodies, 0.0, 0.0)
+    raise_damping!(dampings, 0.0)
     residual = relax_residual(sam)
     prn && @info "Bridle relaxed" scale steps residual
     return scale, steps, residual
@@ -882,7 +884,7 @@ function setup_settling_model(config::V3SettleConfig;
 
     @info "Settling PARTICLE_DYNAMICS wing" config.num_steps config.dt total_time=config.num_steps * config.dt
 
-    for winch in sam.definition.winches
+    for winch in sam.winches
         winch.brake = true
     end
 
@@ -926,7 +928,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
 
     # Override initial depower if ramp is configured
     if !isnothing(config.start_depower)
-        set_depower!(sys, config.start_depower / 100.0, 0.0, gc)
+        set_depower!(sam, config.start_depower / 100.0, 0.0, gc)
     end
 
     reinit_integrator!(sam)
@@ -941,14 +943,14 @@ function run_power_zone_settling!(config::V3SettleConfig;
     end
 
     for idx in config.fix_sphere_idxs
-        sys.points[idx].fix_sphere = true
+        sam.points[idx].fix_sphere = true
     end
 
     total_steps = config.num_steps * config.num_substeps
     logger, sys_state = create_logger(sam, total_steps)
 
     @info "Starting power-zone settling..." num_substeps=config.num_substeps
-    wing(quantity) = run_value(sam, :wings, 1, quantity)
+    wing = sam.wings[1]
     failed = false
     try
         for step in 1:config.num_steps
@@ -962,7 +964,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
                     max(config.num_steps - 1, 1)
                 dp = config.start_depower +
                     frac * (dp_end - config.start_depower)
-                set_depower!(sys, dp / 100.0, 0.0, gc)
+                set_depower!(sam, dp / 100.0, 0.0, gc)
             end
 
             SymbolicAWEModels.reposition!(sam)
@@ -993,17 +995,17 @@ function run_power_zone_settling!(config::V3SettleConfig;
 
                 if show_progress &&
                    should_report(global_step, total_steps)
-                    @info "Step $step/$(config.num_steps)" substep=sub damping=round.(sys.points[1].body_frame_damping, digits=1) elevation=round(rad2deg(wing(:elevation)), digits=2) heading=round(rad2deg(wing(:heading)), digits=2)
+                    @info "Step $step/$(config.num_steps)" substep=sub damping=round.(sys.points[1].body_frame_damping, digits=1) elevation=round(rad2deg(wing.elevation), digits=2) heading=round(rad2deg(wing.heading), digits=2)
                 end
             end
             failed && break
 
             if config.course_correction_mode === :course
                 target = target_course
-                current = wing(:course)
+                current = wing.course
             else
                 target = target_heading
-                current = wing(:heading)
+                current = wing.heading
             end
             diff = wrap_to_pi(target - current)
             delta_heading =

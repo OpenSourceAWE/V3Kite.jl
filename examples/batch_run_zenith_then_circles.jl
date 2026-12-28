@@ -106,8 +106,8 @@ function run_zenith_circles(;
     for aero in sam.aero
         aero.vsm_wing.use_prior_polar = true
     end
-    rest_length(i) = run_value(sam, :segments, i, :rest_length)
-    set_rest_length!(i, length) = set_run_value!(sam, :segments, i, :rest_length, length)
+    rest_length(i) = sam.segments[i].rest_length
+    set_rest_length!(i, length) = sam.segments[i].rest_length = length
 
     # Logger for both phases; zenith phase is truly optional
     n_z = (sim_time_zenith > 0 && fps_zenith > 0) ?
@@ -146,7 +146,7 @@ function run_zenith_circles(;
         )
 
         # Winch PID
-        nominal_tether_length = run_value(sam, :tethers, 1, :len)
+        nominal_tether_length = sam.tethers[1].len
         init_winch_torque!(sam)
         winch_pid = create_winch_pid(;
             K = winch_p,
@@ -159,7 +159,7 @@ function run_zenith_circles(;
             t = step * dt_z
 
             # Azimuth PID
-            azimuth = run_value(sam, :wings, 1, :azimuth)
+            azimuth = sam.wings[1].azimuth
             steer_ctrl = azimuth_pid(
                 target_azimuth, azimuth, 0.0
             )
@@ -170,10 +170,10 @@ function run_zenith_circles(;
             set_rest_length!(V3_STEERING_RIGHT_IDX, nom_right + steer_ctrl)
 
             # Winch PID
-            tl = run_value(sam, :tethers, 1, :len)
+            tl = sam.tethers[1].len
             wf = winch_pid(nominal_tether_length, tl, 0.0)
             wt = force_to_torque(wf, sam)
-            set_run_value!(sam, :winches, 1, :set_value, -wt)
+            sam.winches[1].set_value = -wt
 
             if !sim_step!(
                     sam;
@@ -192,8 +192,8 @@ function run_zenith_circles(;
     if n_c > 0
         @info "Circular phase" n_c dt_c
 
-        set_run_value!(sam, :winches, 1, :brake, true)
-        set_run_value!(sam, :winches, 1, :set_value, 0.0)
+        sam.winches[1].brake = true
+        sam.winches[1].set_value = 0.0
 
         steer_change = V3_STEERING_GAIN * us
         vw_change = v_wind - v_wind_base

@@ -83,10 +83,9 @@ sam, settle_log, settle_failed = settle_wing(settle_config;
     position, velocity, heading,
     steering = 0.0, depower = REL_DEPOWER, wind_vec)
 settle_failed && error("Settling failed")
-sys = sam.definition
 
 # Brake the winch: park at constant tether length (no reel-out).
-set_run_value!(sam, :winches, 1, :brake, true)
+sam.winches[1].brake = true
 
 # Convenience wrapper exposing the V3KITE query interface
 # (reel_out_speed, winch_force, calc_elevation, calc_heading,

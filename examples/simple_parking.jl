@@ -79,7 +79,7 @@ s = init(V_WIND, TETHER_LENGTH; body_start_damping = BODY_START_DAMPING,
     system_yaml = PROJECT, aero_mode = AERO_MODE)
 
 # `init` leaves the winch un-braked; brake it to park at constant tether length.
-set_run_value!(s.sam, :winches, 1, :brake, USE_BRAKE)
+s.sam.winches[1].brake = USE_BRAKE
 
 # Constant-length setpoint: the tether length just after settling.
 l0 = s.sys_state.l_tether[1]
@@ -108,7 +108,7 @@ written into its free `var_01` slot.
 function log_max_compression!(s, seg_idxs, peaks)
     force, seg_idx = 0.0, 0
     for (i, idx) in enumerate(seg_idxs)
-        f = -run_value(s.sam, :segments, idx, :force)
+        f = -s.sam.segments[idx].force
         f > peaks[i] && (peaks[i] = f)
         if f > force
             force, seg_idx = f, idx
@@ -141,7 +141,7 @@ function print_compression_report(s, seg_idxs, peaks, limit)
         seg_idx = seg_idxs[i]
         p1, p2 = s.sam.definition.segments[seg_idx].points
         @printf("  %-9d %-11s %-16.3f %8.2f\n", seg_idx, "$p1 - $p2",
-                run_value(s.sam, :segments, seg_idx, :compression_frac), peaks[i])
+                s.sam.segments[seg_idx].compression_frac, peaks[i])
     end
 end
 

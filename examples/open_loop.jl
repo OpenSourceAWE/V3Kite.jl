@@ -84,7 +84,7 @@ sam, settle_log, settle_failed = settle_wing(settle_config;
     position, velocity, heading,
     steering = 0.0, depower = UP, wind_vec)
 settle_failed && error("Settling failed")
-set_run_value!(sam, :winches, 1, :brake, true)
+sam.winches[1].brake = true
 
 # Logger
 n_steps = Int(round(FPS * SIM_TIME))

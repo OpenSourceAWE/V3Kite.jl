@@ -136,8 +136,8 @@ function run_circles(;
     for aero in model.aero
         aero.vsm_wing.use_prior_polar = true
     end
-    rest_length(i) = run_value(model, :segments, i, :rest_length)
-    set_rest_length!(i, length) = set_run_value!(model, :segments, i, :rest_length, length)
+    rest_length(i) = model.segments[i].rest_length
+    set_rest_length!(i, length) = model.segments[i].rest_length = length
 
     n_c = (sim_time_circles > 0 && fps_circles > 0) ?
           max(1, Int(round(fps_circles * sim_time_circles))) : 0
@@ -161,8 +161,8 @@ function run_circles(;
 
     @info "Circular phase" n_c dt_c
 
-    set_run_value!(model, :winches, 1, :brake, true)
-    set_run_value!(model, :winches, 1, :set_value, 0.0)
+    model.winches[1].brake = true
+    model.winches[1].set_value = 0.0
 
     steer_change = V3_STEERING_GAIN * us
     vw_change = v_wind - v_wind_base

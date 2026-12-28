@@ -220,9 +220,8 @@ section of `struc_geometry.yaml` uses to derive `unit_damping` from
 stiffness are skipped, as there is no `unit_stiffness` to scale.
 
 On a structure this sets the segments' `damping_per_stiffness`, which a model
-built from it turns into `unit_damping`. On a model after `init!` it sets the run's
-`unit_damping` parameter, which takes effect on the next step without rebuilding the
-model.
+built from it turns into `unit_damping`. On a model it sets the `unit_damping` itself,
+which takes effect on the next step without rebuilding the model.
 
 [`init`](@ref) calls this for its `damping_per_stiffness` keyword before
 settling, which is the usual way in: the run is then damped from the very first
@@ -243,9 +242,9 @@ end
 
 function set_damping_per_stiffness!(sam::SymbolicAWEModel, seg_idxs, ratio)
     for idx in seg_idxs
-        unit_stiffness = run_value(sam, :segments, idx, :unit_stiffness)
+        unit_stiffness = sam.segments[idx].unit_stiffness
         unit_stiffness isa Real || continue
-        set_run_value!(sam, :segments, idx, :unit_damping, ratio * unit_stiffness)
+        sam.segments[idx].unit_damping = ratio * unit_stiffness
     end
     return nothing
 end

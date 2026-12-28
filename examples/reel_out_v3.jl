@@ -66,7 +66,7 @@ function simulate(s, steps, plot=false)
                 sys = s.sam.definition
                 tether = sys.tethers[1]
                 n_segs = length(tether.segments)
-                pos(point) = run_value(s.sam, :points, point, :pos_w)
+                pos(point) = s.sam.points[point].pos_w
                 positions = [pos(tether.start_point)]
                 for si in tether.segments
                     push!(positions, pos(sys.segments[si].points[2]))
@@ -115,7 +115,7 @@ if PLOT
                  "heading [deg]", "wind_speed_kite [m/s]", "AoA [deg]"], fig=fig_name)
     display(p)
 end
-kcu_mass = run_value(s.sam, :points, 1, :extra_mass)
+kcu_mass = s.sam.points[1].extra_mass
 @printf "\nMass kite: %.1f kg,  mass KCU: %.1f kg,  tether diameter: %.1f mm\n" s.set.mass kcu_mass s.set.d_tether
 println("Number of states: $(states(s))")
 nothing
