@@ -202,10 +202,11 @@ try
         diff = steering_target[] - steering_pct[]
         steering_pct[] += clamp(diff, -max_delta, max_delta)
 
-        set_steering!(sam, steering_pct[] / 100.0, gc)
+        steering = steering_pct[] / 100.0
+        set_steering!(sam, steering, gc)
 
-        depower_val = UP + depower_pct_delta[] / 100.0
-        set_depower!(sam, depower_val, 0.0, gc)
+        depower = UP + depower_pct_delta[] / 100.0
+        set_depower!(sam, depower, 0.0, gc)
 
         step_start = time()
         if !sim_step!(sam;
@@ -216,14 +217,14 @@ try
         simulation_time += time() - step_start
         last_t = t
 
-        log_state!(logger, sys_state, sam, t)
+        log_state!(logger, sys_state, sam, t; steering, depower)
 
         if step % display_interval == 0
             plot!(sam; vector_scale)
             progress_text[] = @sprintf("t = %.1fs", t)
             control_text[] = @sprintf(
                 "Steering: %.1f%% | Depower: %.1f%%",
-                steering_pct[], depower_val * 100)
+                steering_pct[], depower * 100)
             record_video && recordframe!(io)
             sleep(0.001)
         end
@@ -238,7 +239,7 @@ try
             @printf(
                 "  t=%.1fs z=%.1fm st=%.1f%% dp=%.1f%%\n",
                 t, avg_pos[3], steering_pct[],
-                depower_val * 100)
+                depower * 100)
         end
     end
 catch e

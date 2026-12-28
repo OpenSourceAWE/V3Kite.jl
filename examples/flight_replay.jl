@@ -386,7 +386,7 @@ function run_physics_replay(h5_path;
 
         # Log pre-step state so sim point i aligns with data point i.
         log_state!(logger, sys_state, sam, sim_time;
-            set_steering=eff_steer, depower=eff_dep,
+            steering=eff_steer, depower=eff_dep,
             video_frame=row.video_frame,
             wind_vec_ekf=row.wind_vec_ekf,
             wind_vec_lidar=row.wind_vec_lidar)
@@ -405,21 +405,6 @@ function run_physics_replay(h5_path;
             cur_sim_pos - prev_sim_pos)
         prev_sim_pos = cur_sim_pos
         sim_time += dt
-
-        if step % n_substeps == 0
-            for i in (4, 5)
-                f = sam.points[i].aero_force_b[2]
-                if f < 0.0
-                    @warn "Aero y-force negative" point=i force=round(f, digits=2)
-                end
-            end
-            for i in (18, 19)
-                f = sam.points[i].aero_force_b[2]
-                if f > 0.0
-                    @warn "Aero y-force positive" point=i force=round(f, digits=2)
-                end
-            end
-        end
 
         if replay.distance_based_steering
             pct = sim_cum_dist / total_data_dist
