@@ -349,6 +349,22 @@ end
               s.sam.bodies[1].R_b_to_w
     end
 
+    @testset "A Diverged Settling Hands Back Its Own Log" begin
+        kite_set = load_kite(PROJECT)
+        kite_set.aero_mode = AeroDirect()
+        # A NaN depower diverges on the first step, leaving only the initial row.
+        config = V3Kite.V3SettleConfig(project = PROJECT, kite_set = kite_set,
+                                       num_steps = 3, start_depower = NaN)
+        wing_pos = s.sam.wings[1].pos_w
+        row = (x = wing_pos[1], y = wing_pos[2], z = wing_pos[3], vx = 0.0, vy = 0.0,
+               vz = 0.0, heading = 0.0, steering = 0.0, depower = DEPOWER_SETPOINT,
+               wind_vec = [V_WIND, 0.0, 0.0])
+        _, syslog, settle_failed = V3Kite.settle_wing(config, row;
+            remake_settled_state = true, show_progress = false)
+        @test settle_failed
+        @test syslog.syslog.time == [0.0]
+    end
+
     @testset "A Relaxation Hands Back The Stiffness And Damping It Started With" begin
         segments, points, bodies = s.sam.segments, s.sam.points, s.sam.bodies
         held() = (getproperty.(segments, :unit_stiffness),

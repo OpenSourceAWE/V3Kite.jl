@@ -750,29 +750,14 @@ function settle_wing(config::V3SettleConfig, init_row;
     settling_rebuilt = false
     if remake_settled_state || !isfile(dest_struc)
         try
-            syslog = run_power_zone_settling!(
+            syslog, settle_failed = run_power_zone_settling!(
                 config; data_path, show_progress,
                 source_struc, source_aero, dest_struc,
                 log_path = cache_path, cache_path, init_row)
-            settling_rebuilt = remake_model
+            settling_rebuilt = remake_model && !settle_failed
         catch err
-            is_interrupt = err isa InterruptException ||
-                any(e isa InterruptException
-                    for (e, _) in current_exceptions())
-            if is_interrupt
-                @warn "Settling interrupted"
-                settle_failed = true
-            elseif err isa ErrorException
-                @warn "Settling failed" msg=err.msg
-                settle_failed = true
-            else
-                rethrow(err)
-            end
-            try
-                syslog = load_log("settle_particle_dynamics_wing";
-                    path=cache_path, frame=KA)
-            catch
-            end
+            report_settle_failure(err)
+            settle_failed = true
         end
     end
 
@@ -891,7 +876,24 @@ function setup_settling_model(config::V3SettleConfig;
     return sam, gc
 end
 
-"""Run power-zone settling initialized from flight data."""
+"""Warn that settling failed or was interrupted on `err`, and rethrow anything else."""
+function report_settle_failure(err)
+    if err isa InterruptException ||
+            any(e isa InterruptException for (e, _) in current_exceptions())
+        @warn "Settling interrupted"
+    elseif err isa ErrorException
+        @warn "Settling failed" msg=err.msg
+    else
+        rethrow(err)
+    end
+end
+
+"""
+    run_power_zone_settling!(config; kwargs...) -> (syslog, settle_failed)
+
+Run power-zone settling initialized from flight data, and save the settled state
+to `dest_struc` unless the run failed.
+"""
 function run_power_zone_settling!(config::V3SettleConfig;
         data_path, show_progress,
         source_struc, source_aero,
@@ -952,6 +954,7 @@ function run_power_zone_settling!(config::V3SettleConfig;
     @info "Starting power-zone settling..." num_substeps=config.num_substeps
     wing = sam.wings[1]
     failed = false
+    local syslog
     try
         for step in 1:config.num_steps
             decay = max(0.0, 1.0 - step / config.decay_steps)
@@ -1021,19 +1024,20 @@ function run_power_zone_settling!(config::V3SettleConfig;
             end
         end
     catch err
-        if logger.index > 1
-            @warn "Settling crashed, saving partial log" msg=sprint(showerror, err)
-            save_log(logger, "settle_particle_dynamics_wing"; path=log_path)
-        end
-        rethrow(err)
+        report_settle_failure(err)
+        failed = true
+    finally
+        # The log file is shared by every run on this cache, so the caller gets
+        # the rows from memory.
+        syslog = sys_log(logger, "settle_particle_dynamics_wing")
+        logger.index > 1 && save_log(syslog; path=log_path)
     end
 
-    # A diverged run must not be cached: the resulting geometry fails the VSM
-    # solve on reload, and because the cache is keyed on the *inputs* it would be
-    # reused on every later run until someone deletes the file by hand.
-    # `settle_wing` turns this into `settle_failed = true`.
-    failed && error("Settling diverged before completing " *
-                    "$(config.num_steps) steps; state not saved")
+    # A cached diverged state would be reused, and fail, until deleted by hand.
+    if failed
+        @warn "Settled state not saved"
+        return syslog, true
+    end
 
     # Final placement on target elev/azim/heading; the loop ends on a drifted sim_step!.
     SymbolicAWEModels.reposition!(sam)
@@ -1041,8 +1045,6 @@ function run_power_zone_settling!(config::V3SettleConfig;
     @info "Saving settled state..."
     save_state_log(sam, dest_struc)
 
-    syslog = save_and_load_log(
-        logger, "settle_particle_dynamics_wing"; path=log_path)
     @info "Settling complete" dest_struc
-    return syslog
+    return syslog, false
 end

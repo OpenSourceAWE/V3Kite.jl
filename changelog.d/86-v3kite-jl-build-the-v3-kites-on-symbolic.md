@@ -16,4 +16,5 @@
 - A settled state's cache name carries the SymbolicAWEModels version, so a release that lays out a log differently re-settles instead of failing to restore an old state.
 
 ### Fixed
+- `settle_wing` returns the log of the settling it just ran. It used to read it back from a file shared by every run on the machine, so two runs at once could crash with a `KeyError`, and a failed settling could return another run's log.
 - `settle_wing` and `load_settled_struct` hand back a structure carrying the depower and steering tapes, the geometry adjustments and the first transform that settling ended on, so `reposition!` or a fresh `reinit!` keeps the settled wing instead of moving it back to the geometry file's pose and tapes.
