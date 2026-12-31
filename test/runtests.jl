@@ -6,7 +6,7 @@ using LinearAlgebra
 using V3Kite
 using KitePodModels: KCU
 using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
-    tube_linear_rigidities, membrane_linear_rigidities, AeroSpec
+    tube_linear_rigidities, membrane_linear_rigidities, AeroSpec, update_from_sysstate!
 
 @testset "V3Kite.jl" begin
 
@@ -152,6 +152,24 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         path_beam = V3Kite.settled_state_path(cfg_beam, init_row; cache_path="c")
         @test path_beam != path_dir
         @test occursin("_struc_geometry_beam", path_beam)
+
+        # The depower offset lengthens the depower tape settling flies.
+        offset_path(offset) = V3Kite.settled_state_path(V3Kite.V3SettleConfig(
+            kite_set=V3KiteConfig(geom=V3Kite.V3GeomAdjustConfig(depower_offset=offset))),
+            init_row; cache_path="c")
+        @test offset_path(-0.1) != offset_path(0.0)
+        # Wing mass and drag change the equilibrium the wing settles into.
+        cfg_loaded = V3Kite.V3SettleConfig(kite_set=V3KiteConfig(
+            wing_mass=11.0, wing_drag_coeff=0.07))
+        path_loaded = V3Kite.settled_state_path(cfg_loaded, init_row; cache_path="c")
+        @test occursin("_wm11-0.75_wcd0.07", path_loaded)
+        @test !occursin("_wm", path_dir) && !occursin("_wcd", path_dir)
+    end
+
+    @testset "Replay log name holds the depower as flown" begin
+        replay_name(offset) = build_replay_name("ekf_awe_2025-10-09.h5", "15:36:29.0",
+            "15:36:38.0", 39.37, 2.04, V3Kite.V3GeomAdjustConfig(depower_offset=offset))
+        @test replay_name(-0.10) != replay_name(-0.07)
     end
 
     @testset "Default Cache Path" begin
@@ -407,6 +425,32 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
         @test set.wind_vec == [7.0, 0.0, 0.0]
     end
 
+    @testset "A Relaxed State Is Laid Out Unstrained At The Tether Length Asked For" begin
+        config = load_settle("system_beam_replay.yaml")
+        data_path = V3Kite.project_data_path(config.project, nothing)
+        state_path = project_file(config.project, config.kite_set.init_state; data_path)
+        function placed_model(tether_length)
+            sys, transforms, set = V3Kite.build_settling_struct(config; data_path,
+                source_struc = V3Kite.struc_geometry_path(config.project; data_path),
+                source_aero = project_file(config.project, "cfd_aero_geometry.yaml"; data_path))
+            V3Kite.place_at_tether_length!(sys, transforms, tether_length)
+            return SymbolicAWEModel(set, sys; transforms)
+        end
+        sam = placed_model(247.557)
+        @test V3Kite.restore_state!(sam, state_path)
+        @test run_value(sam, :tethers, 1, :len) ≈ 247.557
+        @test run_value(sam, :tethers, 1, :stretched_len) ≈ 247.557 atol=1e-6
+
+        # At the length it was relaxed at, the state is restored as logged.
+        logged_length = first(read_state_log(state_path).l_tether)
+        sam = placed_model(logged_length)
+        logged = placed_model(logged_length)
+        update_from_sysstate!(logged, read_state_log(state_path))
+        @test V3Kite.restore_state!(sam, state_path)
+        @test all(run_value(sam, :points, i, :pos_w) == run_value(logged, :points, i, :pos_w)
+                  for i in eachindex(sam.definition.points))
+    end
+
     @testset "Beam Wing Loads Its Tubes" begin
         sam = create_v3_model("system_beam.yaml")
         sys = sam.definition
@@ -446,10 +490,14 @@ using SymbolicAWEModels: quaternion_to_rotation_matrix, TUBE_SHEAR_COEFF,
 
     include("test-interface.jl")
 
+    include("test_replay_settle.jl")
+
     include("test-turbulence-injection.jl")
 
-    # Slowest of the lot: a 600-step parking run (see the file header).
+    # The two slowest: a 600-step parking run and a 9 s flight replay (see headers).
     include("test_parking_ripple.jl")
+
+    include("test_replay_tracking.jl")
 
 end
 nothing

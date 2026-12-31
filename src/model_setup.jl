@@ -77,9 +77,9 @@ these indices, so an in-range check alone would let the corrections land on cano
 membranes instead.
 """
 function apply_geom_adjustments!(sys, config::V3GeomAdjustConfig)
+    config.reduce_tip || config.reduce_te || return nothing
     in_range(idxs) = all(idx -> idx in eachindex(sys.segments), idxs)
-    if !isempty(sys.tubes) &&
-            (config.reduce_tip || config.reduce_te)
+    if !isempty(sys.tubes)
         @warn "Skipping the tip/TE reductions on a beam wing: they are indices " *
               "into the particle lattice, whose wing segments this has none of"
         return nothing
