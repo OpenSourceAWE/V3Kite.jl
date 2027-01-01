@@ -40,7 +40,7 @@ GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 V3KiteMakieExt = "GLMakie"
 
 [sources]
-SymbolicAWEModels = {url = "https://github.com/OpenSourceAWE/SymbolicAWEModels.jl", rev = "agent/RobustKiteControllers.jl-31"}
+SymbolicAWEModels = {url = "https://github.com/OpenSourceAWE/SymbolicAWEModels.jl", rev = "ed70f6c6b0118ae339003c650933cb0f13c02e67"}
 
 [compat]
 AtmosphericModels = "0.3.8"
