@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --help|-h)
-            echo "Usage: $0 [--version +1.12|+1.13]"
+            echo "Usage: $0 [--version +1.12|+1.13|+1.14+opt]"
             echo ""
             echo "Update one default manifest file for the V3Kite.jl project."
             echo "Runs Pkg.update() on the main, examples, and test projects,"
@@ -24,14 +24,14 @@ while [[ $# -gt 0 ]]; do
             echo "Manifest-v<version>.toml.default file and commits it."
             echo ""
             echo "Options:"
-            echo "  --version +1.12|+1.13  Update manifest for a specific Julia version"
+            echo "  --version +1.12|+1.13|+1.14+opt  Update manifest for a specific Julia version"
             echo "                         (default: use the currently active Julia version)"
             echo "  --help, -h             Show this help message"
             exit 0
             ;;
         *)
             echo "Error: Unknown argument: $1"
-            echo "Usage: $0 [--version +1.12|+1.13]"
+            echo "Usage: $0 [--version +1.12|+1.13|+1.14+opt]"
             echo "Try '$0 --help' for more information."
             exit 1
             ;;
@@ -46,6 +46,7 @@ fi
 if [[ -n "$version_override" ]]; then
     # Remove the leading '+' to get the version string
     julia_major="${version_override:1}"
+    julia_major="${julia_major%%[+~]*}"  # a channel such as 1.14+opt has the version 1.14
     julia_cmd="julia $version_override"
     echo "Using Julia version override: $julia_major"
 else

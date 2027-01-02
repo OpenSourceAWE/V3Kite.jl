@@ -17,6 +17,10 @@ cd V3Kite.jl
 ./bin/run_julia
 ```
 
+Julia 1.12, 1.13 and 1.14 are supported, 1.14 also as its optimized build
+(`juliaup add 1.14+opt`, option 3 of `bin/install`). The scripts use the active
+version; `bin/create_sys_image +1.14+opt` builds the image for 1.14.
+
 ## Quick Start
 
 ```bash

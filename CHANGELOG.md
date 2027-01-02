@@ -12,6 +12,10 @@
   `build_settling_struct` a `wind_mode` keyword.
 - SymbolicAWEModels is sourced from commit `8369a2a5` of its `paper/turbulence` branch
   (v0.20.0 plus `TurbulentWind`).
+- Julia 1.14 is supported, also as the optimized build `1.14+opt`, with its own
+  `Manifest-v1.14.toml.default` (the package versions of the one for 1.13) and in the
+  CI. `bin/create_sys_image` and `bin/update_default_manifest` accept a channel with a
+  suffix and use the manifest of its version.
 
 ## V3Kite v2.0.0 2026-10-19
 
