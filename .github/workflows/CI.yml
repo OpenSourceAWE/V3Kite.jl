@@ -24,6 +24,8 @@ jobs:
         version:
           - '1.12'
           - '1.13'
+          # no release yet: include-all-prereleases below takes its release candidate
+          - '1.14'
         os:
           - ubuntu-latest
 
@@ -43,6 +45,7 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
+          include-all-prereleases: ${{ matrix.version == '1.14' }}
 
       - uses: julia-actions/cache@v2
 
