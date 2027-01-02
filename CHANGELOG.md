@@ -17,6 +17,13 @@
   CI. `bin/create_sys_image` and `bin/update_default_manifest` accept a channel with a
   suffix and use the manifest of its version.
 
+### Fixed
+
+- `get_default_turbulence()`, `set_default_turbulence()` and `gui_yaml_path()` without a
+  `data_path`, e.g. `set_default_turbulence()` in `menu2()`, no longer look for `gui.yaml`
+  in KiteUtils' own `data/` in a fresh session: when the active data path has neither
+  `gui.yaml` nor `gui.yaml.default` they use `v3_data_path()` (`gui_data_path`).
+
 ## V3Kite v2.0.0 2026-10-19
 
 ### Added

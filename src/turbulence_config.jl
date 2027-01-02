@@ -15,12 +15,26 @@ is_default_turbulence_keyword(value) =
     value isa AbstractString && lowercase(strip(value)) == DEFAULT_TURBULENCE_KEYWORD
 
 """
-    gui_yaml_path(data_path = get_data_path()) -> Union{String, Nothing}
+    gui_data_path() -> String
+
+Default data directory of `gui.yaml`: the active data path if it holds `gui.yaml` or
+`gui.yaml.default`, else [`v3_data_path`](@ref). In a fresh session the active path is
+still KiteUtils' own `data/`, which has neither.
+"""
+function gui_data_path()
+    data_path = get_data_path()
+    gui_yaml = joinpath(data_path, "gui.yaml")
+    (isfile(gui_yaml) || isfile(gui_yaml * ".default")) && return data_path
+    return v3_data_path()
+end
+
+"""
+    gui_yaml_path(data_path = gui_data_path()) -> Union{String, Nothing}
 
 Path of the `gui.yaml` working copy in `data_path`, creating it from `gui.yaml.default` if it does
 not exist yet. Returns `nothing` if neither exists.
 """
-function gui_yaml_path(data_path = get_data_path())
+function gui_yaml_path(data_path = gui_data_path())
     gui_yaml = joinpath(data_path, "gui.yaml")
     if !isfile(gui_yaml)
         gui_yaml_default = gui_yaml * ".default"
@@ -35,7 +49,7 @@ function gui_yaml_path(data_path = get_data_path())
 end
 
 """
-    get_default_turbulence(data_path = get_data_path()) -> Union{Float64, String, Nothing}
+    get_default_turbulence(data_path = gui_data_path()) -> Union{Float64, String, Nothing}
 
 Read `default_turbulence` from `data/gui.yaml`, the turbulence level `init` applies as
 `set.use_turbulence`. If the file does not exist it is created from `gui.yaml.default`.
@@ -44,7 +58,7 @@ The keyword `"default"` comes back as the string, meaning `init` keeps the
 `environment.use_turbulence` of the settings YAML; `nothing` means the value could not be read
 and says why. Callers wanting a level therefore test `isa Real`, not `!== nothing`.
 """
-function get_default_turbulence(data_path = get_data_path())
+function get_default_turbulence(data_path = gui_data_path())
     gui_yaml = gui_yaml_path(data_path)
     isnothing(gui_yaml) && return nothing
 
@@ -87,7 +101,7 @@ function ask_default_turbulence()
 end
 
 """
-    set_default_turbulence([value]; data_path = get_data_path()) -> Union{Float64, String, Nothing}
+    set_default_turbulence([value]; data_path = gui_data_path()) -> Union{Float64, String, Nothing}
 
 Persist `default_turbulence` in `data/gui.yaml` and return the new value. Without an argument, a
 menu asks for `"default"` or a specific value via [`ask_default_turbulence`](@ref); leaving the menu
@@ -105,7 +119,7 @@ any value here works off the same `windfield_*.npz`; only a new ground wind spee
 generate one (~1.2 GB, tens of seconds) in `AtmosphericModels.windfield_path()`.
 """
 function set_default_turbulence(value::Union{Nothing, Real, AbstractString} = nothing;
-                                data_path = get_data_path())
+                                data_path = gui_data_path())
     gui_yaml = gui_yaml_path(data_path)
     isnothing(gui_yaml) && return nothing
 

@@ -82,6 +82,13 @@ try
             @test isnothing(set_default_turbulence("high"))
             @test get_default_turbulence() ≈ 0.2
         end
+        # A data path without gui.yaml, such as KiteUtils' own in a fresh session, falls back to V3Kite's
+        mktempdir() do tmpdir
+            set_data_path(tmpdir)
+            @test V3Kite.gui_data_path() == v3_data_path()
+            touch(joinpath(tmpdir, "gui.yaml.default"))
+            @test V3Kite.gui_data_path() == tmpdir
+        end
     end
 finally
     set_data_path(_old_data_path)
