@@ -16,6 +16,11 @@
   `Manifest-v1.14.toml.default` (the package versions of the one for 1.13) and in the
   CI. `bin/create_sys_image` and `bin/update_default_manifest` accept a channel with a
   suffix and use the manifest of its version.
+- `examples/simple_auto_parking.jl` is retuned for full per-point turbulence: `HEADING_P`
+  1.1 → 0.6 and `V_APP_MIN` 5 → 10 m/s (`HEADING_D` stays 0.15 s). The old gains drove
+  the steering tape into its rate limit (`v_steering = 0.2/s`) 70 % of the time and into
+  a growing heading oscillation; at `use_turbulence = 1.0` and 150 m of tether the heading
+  RMS is now 2.4–3.0° (max 7.7–10.8°) at 3.5, 5.3, 8.2 and 9.5 m/s, against 6.3–11.3°.
 
 ### Fixed
 

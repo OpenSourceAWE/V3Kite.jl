@@ -59,14 +59,14 @@ V_WIND           = 9.51     # Ground wind speed at reference height [m/s]
 TETHER_LENGTH    = 150.0    # Initial tether length [m]
 DEPOWER_SETPOINT = 0.25     # Depower setting held during parking [-]
 
-# Heading PID gains (output is rel_steering, dimensionless, -1..1).
-# Baseline taken from simple_sinus.jl, which was tuned at v_app ≈ V_APP_REF.
+# Heading PID gains (output is rel_steering, dimensionless, -1..1), tuned at full per-point
+# turbulence: a higher gain drives the steering tape (v_steering = 0.2/s) into its rate limit.
 HEADING_SETPOINT = 0.0      # Constant heading setpoint [rad]
-HEADING_P        = 1.1      # Gain at v_app == V_APP_REF [-]
+HEADING_P        = 0.6      # Gain at v_app == V_APP_REF [-]
 HEADING_I        = false    # No integral action
-HEADING_D        = 0.15     # Derivative time [s], damps the initial transient
+HEADING_D        = 0.15     # Derivative time [s]; without it P = 0.6 is unstable
 V_APP_REF        = 13.1     # Reference apparent wind speed for the gain schedule [m/s]
-V_APP_MIN        = 5.0      # Lower clamp on v_app, limits the gain boost [m/s]
+V_APP_MIN        = 10.0     # Lower clamp on v_app, limits the gain boost in lulls [m/s]
 MAX_STEERING     = 0.175    # Steering command limit [-]
 AERO_MODE        = ContinuousAero() # ContinuousAero() or AeroDirect()
 VSM_INTERVAL     = 5   # steps between VSM aero solves
