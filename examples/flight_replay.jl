@@ -283,7 +283,7 @@ function run_physics_replay(h5_path;
     end
     if kite_set.wing_drag_coeff > 0
         distribute_wing_drag!(sys,
-            sys.wings[1].vsm_aero.projected_area,
+            calculate_projected_area(sys.wings[1].vsm_wing),
             kite_set.wing_drag_coeff)
     end
 

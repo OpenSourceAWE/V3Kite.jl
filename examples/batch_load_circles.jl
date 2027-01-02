@@ -23,6 +23,9 @@ using Dates
 using StaticArrays
 using REPL.TerminalMenus
 using GLMakie
+using VortexStepMethod: calculate_projected_area
+
+set_data_path(v3_data_path())
 
 # =============================================================================
 # Tag parsing
@@ -122,12 +125,7 @@ function midle_to_kcu_dir(sl, k; eps=1e-12)
     return n > eps ? dir / n : nothing
 end
 
-function calc_ref_area(sys)
-    isempty(sys.wings) && return NaN
-    wing = sys.wings[1]
-    hasproperty(wing, :vsm_aero) || return NaN
-    return wing.vsm_aero.projected_area
-end
+calc_ref_area(sys) = calculate_projected_area(sys.wings[1].vsm_wing)
 
 # =============================================================================
 # Derived quantities
