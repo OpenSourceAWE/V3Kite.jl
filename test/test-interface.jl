@@ -8,24 +8,38 @@ end
 
 using Test
 using LinearAlgebra
+using Statistics: mean
 using V3Kite
 using KitePodModels: KCU
 # V3Kite is torque-only; the winch length loop is the caller's.
 isdefined(@__MODULE__, :hold_torque!) ||
     include(joinpath(@__DIR__, "winch_hold_stub.jl"))
 
+"""
+    angle_from_zenith(direction, pos)
+
+Angle [rad] of `direction` in the tangent plane at `pos`, zero towards zenith and
+positive right-handed about the outward radial.
+"""
+function angle_from_zenith(direction, pos)
+    radial = normalize(pos)
+    up = normalize([0.0, 0.0, 1.0] - radial[3] * radial)
+    right = cross(radial, up)
+    return atan(dot(direction, right), dot(direction, up))
+end
+
 @testset "Interface Functions" begin
     data_path = v3_data_path()
     PROJECT = "system_psm.yaml"
     settings = Settings(PROJECT)
     settings.l_tether = 150.0
-    sam, sys = create_v3_model(PROJECT; data_path, settings)
+    sam = create_v3_model(PROJECT; data_path, settings)
     sam.set.wind_vec = [10.0, 0.0, 0.0]
     # Cache the model binary in the cache dir, not into `data_path` (see `with_model_cache`).
     V3Kite.with_model_cache(V3Kite.default_cache_path(data_path)) do
         init!(sam; remake=false, remake_vsm=true)
     end
-    sys.winches[1].brake = true
+    sam.winches[1].brake = true
     kcu = KCU(sam.set)
     v3kite = V3KITE(set=sam.set, kcu=kcu, sam=sam)
 
@@ -133,15 +147,25 @@ isdefined(@__MODULE__, :hold_torque!) ||
         @test all(isfinite, rpy)
     end
 
-    @testset "calc_heading" begin
-        heading = calc_heading(v3kite)
-        @test isfinite(heading)
-        @test abs(heading) <= π + 1e-3
+    @testset "calc_heading is the heading the model logs" begin
+        for _ in 1:30
+            sim_step!(sam; set_values=[3.0], dt=1/60, vsm_interval=1)
+        end
+        ss = SysState(sam; precision=Float64)
+        update_sys_state!(ss, v3kite)
+        @test calc_heading(v3kite) == ss.heading
     end
 
-    @testset "calc_course" begin
-        course = calc_course(v3kite)
-        @test isfinite(course) || isnan(course)  # NaN allowed if velocity ≈ 0
+    @testset "calc_heading turns right-handed about the outward radial from zenith" begin
+        nose = -calc_R_b_w(sam)[:, 1]
+        heading = angle_from_zenith(nose, pos_kite(v3kite))
+        @test calc_heading(v3kite) ≈ heading atol=deg2rad(0.1)
+    end
+
+    @testset "calc_course turns right-handed about the outward radial from zenith" begin
+        wing = sam.wings[1]
+        course = angle_from_zenith(wing.vel_w, wing.pos_w)
+        @test abs(wrap_to_pi(calc_course(v3kite) - course)) < deg2rad(0.1)
     end
 
     @testset "cl_cd" begin
@@ -152,15 +176,13 @@ isdefined(@__MODULE__, :hold_torque!) ||
     end
 
     @testset "span_mean_aoa" begin
-        # NaN would mean the VSM engine was not FOUND, not an unloaded wing: it
-        # hangs off `wing.aero` and is only reached through `getproperty`
-        # forwarding, so any feature test on the wing itself silently disables this.
-        alpha = span_mean_aoa(sys)
+        # NaN would mean the wing's VSM engine was not found, not an unloaded wing.
+        alpha = span_mean_aoa(sam)
         @test isfinite(alpha)
         @test abs(alpha) < deg2rad(45)
         # The VSM's own span mean, over effective instead of geometric AoA:
         # the two differ by the induced angle, a degree or so here.
-        @test abs(alpha - sys.wings[1].vsm_aoa) < deg2rad(10)
+        @test abs(alpha - mean(sam.aero[1].vsm_solver.sol.alpha_dist)) < deg2rad(10)
     end
 
     @testset "winch_force" begin
@@ -204,7 +226,7 @@ end
         @test s isa V3KITE
         @test s.dt > 0.0
         @test s.steps == round(Int, SIM_TIME / s.dt)
-        @test s.sys.winches[1].brake == false  # un-braked, ready for step!
+        @test s.sam.winches[1].brake == false  # un-braked, ready for step!
         @test s.kcu.depower ≈ DEPOWER_SETPOINT
         @test s.kcu.steering ≈ 0.0
         @test s.sys_state.time == 0.0
@@ -220,12 +242,22 @@ end
         # returned model runs with that floor, so the default is readable off the
         # settled points: the `body_sim_damping:` of the project's kite settings.
         expected = load_kite(PROJECT).body_sim_damping
-        tether_pts = Set(tether_point_idxs(s.sys))
-        wing_pts = [i for i in eachindex(s.sys.points) if !(i in tether_pts)]
+        damping(i) = s.sam.points[i].body_frame_damping
+        tether_pts = Set(tether_point_idxs(s.sam.definition))
+        wing_pts = [i for i in eachindex(s.sam.definition.points) if !(i in tether_pts)]
         @test !isempty(wing_pts)
-        @test all(i -> s.sys.points[i].body_frame_damping ≈ expected, wing_pts)
+        @test all(i -> damping(i) ≈ expected, wing_pts)
         # Tether points are skipped by `set_body_frame_damping!`, floor or not.
-        @test all(i -> all(iszero, s.sys.points[i].body_frame_damping), tether_pts)
+        @test all(i -> all(iszero, damping(i)), tether_pts)
+    end
+
+    @testset "A Settled Model Holds The Tapes And Pose It Settled At" begin
+        @test get_depower(s.sam, s.gc) ≈ DEPOWER_SETPOINT
+        @test get_steering(s.sam, s.gc) ≈ 0.0 atol=1e-12
+        position(i) = s.sam.points[i].pos_w
+        settled = position.(eachindex(s.sam.definition.points))
+        V3Kite.SymbolicAWEModels.reposition!(s.sam)
+        @test maximum(norm.(position.(eachindex(settled)) .- settled)) < 1e-9
     end
 
     l0 = unstretched_length(s)
@@ -302,24 +334,78 @@ end
             depower_setpoint = DEPOWER_SETPOINT, sim_time = SIM_TIME,
             system_yaml = PROJECT, damping_per_stiffness = RATIO)
 
-        seg_idxs = tether_bridle_segments(s_dps.sys)
+        seg_idxs = tether_bridle_segments(s_dps.sam.definition)
         @test !isempty(seg_idxs)
         # Segments with a callable force law have no stiffness to scale.
-        damped = [i for i in seg_idxs
-                  if s_dps.sys.segments[i].unit_stiffness isa Real]
+        damped = [i for i in seg_idxs if s_dps.sam.segments[i].unit_stiffness isa Real]
         @test !isempty(damped)
-        @test all(i -> s_dps.sys.segments[i].unit_damping ≈
-                       RATIO * s_dps.sys.segments[i].unit_stiffness, damped)
+        @test all(i -> s_dps.sam.segments[i].unit_damping ≈
+                       RATIO * s_dps.sam.segments[i].unit_stiffness, damped)
         # `s` was built with the default `nothing`, which leaves the material
         # values of struc_geometry.yaml: 0.002 on the bridles and none on the
         # main tether, so every one of these segments changed.
-        @test all(i -> s_dps.sys.segments[i].unit_damping !=
-                       s.sys.segments[i].unit_damping, damped)
+        @test all(i -> s_dps.sam.segments[i].unit_damping !=
+                       s.sam.segments[i].unit_damping, damped)
         # The wing frame keeps the damping given in struc_geometry.yaml.
-        wing_segs = setdiff(collect(eachindex(s_dps.sys.segments)), seg_idxs)
+        wing_segs = setdiff(collect(eachindex(s_dps.sam.definition.segments)), seg_idxs)
         @test !isempty(wing_segs)
-        @test all(i -> s_dps.sys.segments[i].unit_damping ==
-                       s.sys.segments[i].unit_damping, wing_segs)
+        @test all(i -> s_dps.sam.segments[i].unit_damping == s.sam.segments[i].unit_damping,
+                  wing_segs)
+    end
+
+    @testset "A Structure Loaded From A Settled State Stands In That Pose" begin
+        kite_set = load_kite(PROJECT)
+        kite_set.aero_mode = AeroDirect()
+        config = V3Kite.V3SettleConfig(project = PROJECT, kite_set = kite_set)
+        wing_pos = s.sam.wings[1].pos_w
+        row = (x = wing_pos[1], y = wing_pos[2], z = wing_pos[3], vx = 0.0, vy = 0.0,
+               vz = 0.0, heading = 0.0, steering = 0.0, depower = DEPOWER_SETPOINT,
+               wind_vec = [V_WIND, 0.0, 0.0])
+        cache_path = mktempdir()
+        V3Kite.save_state_log(s.sam,
+            settled_state_path(config, row; cache_path))
+        sys, _ = load_settled_struct(config, row; cache_path)
+        loaded = SymbolicAWEModel(nothing, sys)
+        position(run, i) = run.points[i].pos_w
+        @test all(i -> position(loaded, i) ≈ position(s.sam, i), eachindex(sys.points))
+        @test loaded.bodies[1].R_b_to_w ≈
+              s.sam.bodies[1].R_b_to_w
+    end
+
+    @testset "A Diverged Settling Hands Back Its Own Log" begin
+        kite_set = load_kite(PROJECT)
+        kite_set.aero_mode = AeroDirect()
+        # A NaN depower diverges on the first step, leaving only the initial row.
+        config = V3Kite.V3SettleConfig(project = PROJECT, kite_set = kite_set,
+                                       num_steps = 3, start_depower = NaN)
+        wing_pos = s.sam.wings[1].pos_w
+        row = (x = wing_pos[1], y = wing_pos[2], z = wing_pos[3], vx = 0.0, vy = 0.0,
+               vz = 0.0, heading = 0.0, steering = 0.0, depower = DEPOWER_SETPOINT,
+               wind_vec = [V_WIND, 0.0, 0.0])
+        _, syslog, settle_failed = V3Kite.settle_wing(config, row;
+            remake_settled_state = true, show_progress = false)
+        @test settle_failed
+        @test syslog.syslog.time == [0.0]
+    end
+
+    @testset "A Relaxation Hands Back The Stiffness And Damping It Started With" begin
+        segments, points, bodies = s.sam.segments, s.sam.points, s.sam.bodies
+        held() = (getproperty.(segments, :unit_stiffness),
+                  getproperty.(segments, :unit_damping),
+                  getproperty.(points, :world_frame_damping),
+                  getproperty.(points, :body_frame_damping),
+                  getproperty.(bodies, :world_frame_damping),
+                  getproperty.(bodies, :body_frame_damping))
+        before = held()
+        relax_bridle!(s.sam, V3RelaxConfig(max_steps=1); prn=false)
+        @test held() == before
+    end
+
+    @testset "A Kite Due North Has Azimuth East Of Plus 90 Degrees" begin
+        for i in 10:13
+            s.sam.points[i].pos_w = [0.0, 100.0, 100.0]
+        end
+        @test calc_azimuth_east(s) ≈ π / 2
     end
 end
 nothing

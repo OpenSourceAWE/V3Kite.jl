@@ -9,13 +9,12 @@
 # per configuration.
 #
 # Run this when a cache outlives the versions it was written against. The names
-# are version-stamped (see settled_cache_tag() in V3Kite/src/stabilization.jl),
-# so most upgrades turn into a plain cache miss, but a package that changes the
-# layout of a type it serializes *without* a version bump in the tag leaves a
-# file that deserialize() chokes on, e.g.
+# carry the SymbolicAWEModels version (see settled_state_path() and the model
+# binary's name), so a release turns into a plain cache miss, but a development
+# checkout that changes a log's layout without a version bump leaves a file the
+# model refuses, e.g.
 #
-#   TypeError: in new, expected DataType, got a value of type
-#     SymbolicUtils.SmallVec{UnitRange{Int64}, Vector{UnitRange{Int64}}}
+#   system_cabauw logs 333 positions (...), but the SysState has 334
 #
 # Cache files live in the scratchspace keyed by V3Kite's UUID. 
 # Only the cache patterns are removed; other files in that

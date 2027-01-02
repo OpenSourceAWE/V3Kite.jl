@@ -17,7 +17,7 @@ cd V3Kite.jl
 ./bin/run_julia
 ```
 
-Julia 1.12, 1.13 and 1.14 are supported. `bin/install` uses the active version; for
+Julia 1.13 and 1.14 are supported. `bin/install` uses the active version; for
 another one, pass its [juliaup](https://github.com/JuliaLang/juliaup) channel, such as
 the optimized build of Julia 1.14 (`juliaup add 1.14+opt`):
 
@@ -191,7 +191,7 @@ gravity term `c3 · sin(ψ) · cos(β)` fixed and fits only `c1`
 When GLMakie is loaded, extra plotters become available, e.g.:
 
 ```julia
-plot_body_frame_local(sys_struct; dir=:front)
+plot_body_frame_local(sam; dir=:front)
 ```
 
 ## Testing
