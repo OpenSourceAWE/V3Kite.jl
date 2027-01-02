@@ -288,9 +288,9 @@ calc_heading(s::V3KITE) = s.sam.wings[1].heading
 """
     calc_course(s::V3KITE; neg_azimuth=false)
 
-Return the course angle of the kite in radian as stored in
-the run of its first wing. If `neg_azimuth=true`, return
-the course using the negated azimuth sign convention.
+Return the course of the kite [rad], the one the model logs in `SysState.course`: zero
+when flying towards zenith, positive right-handed about the outward radial. If
+`neg_azimuth=true`, return it with the azimuth sign negated.
 """
 function calc_course(s::V3KITE; neg_azimuth=false)
     course = s.sam.wings[1].course

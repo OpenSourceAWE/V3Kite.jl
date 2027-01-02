@@ -1,6 +1,6 @@
 ### Changed
 - BREAKING: Needs Julia 1.13 or newer, as SymbolicAWEModels does; Julia 1.12 is no longer supported.
-- BREAKING: Needs SymbolicAWEModels 0.21, whose model is the run. A run's positions, velocities, forces and settings are fields of the model's items: `s.sam.points[10].pos_w` reads one, `s.sam.winches[1].brake = true` sets one. `run_value(sam, :points, 10, :pos_w)`, re-exported by V3Kite, reads the same value. `V3KITE` has no `s.sys` any more: read the run through `s.sam`, and the structure through `s.sam.definition`.
+- BREAKING: Needs SymbolicAWEModels 0.21.1, whose model is the run. A run's positions, velocities, forces and settings are fields of the model's items: `s.sam.points[10].pos_w` reads one, `s.sam.winches[1].brake = true` sets one. `run_value(sam, :points, 10, :pos_w)`, re-exported by V3Kite, reads the same value. `V3KITE` has no `s.sys` any more: read the run through `s.sam`, and the structure through `s.sam.definition`.
 - BREAKING: The helpers that read a run take the model: `calc_R_b_w`, `init_winch_torque!`, `force_to_torque`, `compute_kite_aoa`, `compute_wing_incidence`, `compute_bridle_euler`, `compute_bridle_pitch_angle`, `chord_ref_mid`, `span_mean_aoa`, `wing_station_chords`, `wing_twist_dist`, `differential_twist`, `aero_moment_z`, `update_sys_struct_from_data!`, `load_extra_points`, `relax_bridle!`, `plot_body_frame_local`, `plot_twist_dist` and `plot_replay`. The wing helpers take a wing index in place of a wing. `relax_bridle!(sam, config)` drops its structure argument.
 - `set_steering!` and `set_depower!` also take a model. The tapes then change in the running simulation and stay set after a fresh `reinit!`; so do a brake and the damping `set_damping_per_stiffness!` sets on a model.
 - BREAKING: `start_from_state!(sam, path)` drops its structure argument. `load_settled_struct` returns the structure placed in the settled pose and its transforms, `(sys, transforms)`, and takes no `set`; a model of it starts there at rest.
@@ -8,6 +8,7 @@
 - BREAKING: Transforms and a run's settings are the model's, and placing and turning a kite is KiteGeometry's `place!` and `reposition!`. KiteGeometry's `load_authoring` replaces `load_sys_struct_from_yaml`, which V3Kite no longer exports; `load_v3_authoring` loads a geometry file with the kite settings' wing type, and `v3_model` builds a model with their aero mode and backend.
 - BREAKING: A model takes its VSM settings: `build_settling_struct` returns `(sys, transforms, set, vsm_set)`, and `v3_vsm_settings(project, geometry_file)` gives a project's settings with its wing read from that aero geometry.
 - BREAKING: Needs KiteUtils 0.15, where azimuth is anti-clockwise seen from above. `calc_azimuth_east` and a logged azimuth are positive towards the north: a kite due north reads +90°. `calc_turn_rate`'s frame-transport term is `χ̇ + φ̇·sin(β)` for that azimuth. The circle and zenith examples steer and plot with the new sign.
+- The logged course and `calc_course` read 0 when flying towards zenith, where they read 180°, as SymbolicAWEModels 0.21.1 logs it. Code that adds π to the course itself should stop doing so.
 - BREAKING: V3Kite exports KiteGeometry's `SystemDefinition`, the structure type, in place of SymbolicAWEModels' old name `SystemStructure`. `calc_course` is a method of KiteUtils' `calc_course`.
 - `create_v3_model` puts the kite's material on the structure before it builds the model, so the run is flown with it; `relax_bridle.jl` no longer applies it a second time.
 - `set_damping_per_stiffness!` on a structure sets the segments' `damping_per_stiffness`, which the model turns into their damping; on a model it sets their damping directly.
@@ -16,5 +17,6 @@
 - A settled state's cache name carries the SymbolicAWEModels version, so a release that lays out a log differently re-settles instead of failing to restore an old state.
 
 ### Fixed
+- The heading and course panels of `plot_2d_panels` draw an angle that passes ±180° as one continuous line.
 - `settle_wing` returns the log of the settling it just ran. It used to read it back from a file shared by every run on the machine, so two runs at once could crash with a `KeyError`, and a failed settling could return another run's log.
 - `settle_wing` and `load_settled_struct` hand back a structure carrying the depower and steering tapes, the geometry adjustments and the first transform that settling ended on, so `reposition!` or a fresh `reinit!` keeps the settled wing instead of moving it back to the geometry file's pose and tapes.

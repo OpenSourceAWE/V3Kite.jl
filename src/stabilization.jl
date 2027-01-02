@@ -916,13 +916,9 @@ function run_power_zone_settling!(config::V3SettleConfig;
 
     update_sys_struct_from_data!(sam, init_row; config=gc)
 
-    data_pos = [init_row.x, init_row.y, init_row.z]
     data_vel = [init_row.vx, init_row.vy, init_row.vz]
-    R_t_to_w = KiteGeometry.calc_R_t_to_w(data_pos)
-    target_course = atan(
-        data_vel ⋅ R_t_to_w[:, 2],
-        data_vel ⋅ R_t_to_w[:, 1])
     transform = sam.transforms[1]
+    target_course = calc_course(data_vel, transform.elevation, transform.azimuth)
     target_heading = transform.heading
     config.course_correction_mode in (:course, :heading) ||
         error("course_correction_mode must be :course or " *

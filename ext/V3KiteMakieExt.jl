@@ -1123,18 +1123,7 @@ function V3Kite.plot_replay(
                 us_pct[k] = tl.steering[idx]
             end
 
-            # Unwrap heading, compute heading rate
-            hw = copy(sl.heading)
-            for j in 2:length(hw)
-                while hw[j] - hw[j-1] > pi
-                    hw[j] -= 2pi
-                end
-                while hw[j] - hw[j-1] < -pi
-                    hw[j] += 2pi
-                end
-            end
-            heading_rate = (diff(rad2deg.(hw))
-                            ./ diff(sl.time))
+            heading_rate = diff(unwrapped_degrees(sl.heading)) ./ diff(sl.time)
             v_app = sl.v_app[2:end]
             us_seg = us_pct[2:end]
 
@@ -1704,6 +1693,13 @@ end
 # =====================================================================
 
 """
+    unwrapped_degrees(angle)
+
+The logged `angle` [rad] in degrees, continuous where it passes ±180°.
+"""
+unwrapped_degrees(angle) = rad2deg.(V3Kite.unwrap_inplace!(collect(angle)))
+
+"""
     plot_2d_panels(logs; tapes, labels, kwargs...)
 
 Time-series panel figure (steering, winch force, v_app, etc.)
@@ -2017,7 +2013,7 @@ function V3Kite.plot_2d_panels(
                 top_axes[end] : ax_hd
             lines!(target,
                 collect(sl.time)[rng],
-                rad2deg.(collect(sl.heading)[rng]);
+                unwrapped_degrees(sl.heading)[rng];
                 linewidth=lw, linestyle=ls,
                     color=:black)
         end
@@ -2038,7 +2034,7 @@ function V3Kite.plot_2d_panels(
                 top_axes[end] : ax_co
             lines!(target,
                 collect(sl.time)[rng],
-                rad2deg.(collect(sl.course)[rng]);
+                unwrapped_degrees(sl.course)[rng];
                 linewidth=lw, linestyle=ls,
                     color=:black)
         end

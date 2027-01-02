@@ -15,6 +15,19 @@ using KitePodModels: KCU
 isdefined(@__MODULE__, :hold_torque!) ||
     include(joinpath(@__DIR__, "winch_hold_stub.jl"))
 
+"""
+    angle_from_zenith(direction, pos)
+
+Angle [rad] of `direction` in the tangent plane at `pos`, zero towards zenith and
+positive right-handed about the outward radial.
+"""
+function angle_from_zenith(direction, pos)
+    radial = normalize(pos)
+    up = normalize([0.0, 0.0, 1.0] - radial[3] * radial)
+    right = cross(radial, up)
+    return atan(dot(direction, right), dot(direction, up))
+end
+
 @testset "Interface Functions" begin
     data_path = v3_data_path()
     PROJECT = "system_psm.yaml"
@@ -144,17 +157,15 @@ isdefined(@__MODULE__, :hold_torque!) ||
     end
 
     @testset "calc_heading turns right-handed about the outward radial from zenith" begin
-        pos = pos_kite(v3kite)
-        radial = normalize(pos)
-        up = normalize([0.0, 0.0, 1.0] - radial[3] * radial)
-        right = cross(radial, up)
         nose = -calc_R_b_w(sam)[:, 1]
-        @test calc_heading(v3kite) ≈ atan(dot(nose, right), dot(nose, up)) atol=deg2rad(0.1)
+        heading = angle_from_zenith(nose, pos_kite(v3kite))
+        @test calc_heading(v3kite) ≈ heading atol=deg2rad(0.1)
     end
 
-    @testset "calc_course" begin
-        course = calc_course(v3kite)
-        @test isfinite(course) || isnan(course)  # NaN allowed if velocity ≈ 0
+    @testset "calc_course turns right-handed about the outward radial from zenith" begin
+        wing = sam.wings[1]
+        course = angle_from_zenith(wing.vel_w, wing.pos_w)
+        @test abs(wrap_to_pi(calc_course(v3kite) - course)) < deg2rad(0.1)
     end
 
     @testset "cl_cd" begin

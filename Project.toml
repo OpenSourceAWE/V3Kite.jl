@@ -39,9 +39,6 @@ GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 [extensions]
 V3KiteMakieExt = "GLMakie"
 
-[sources]
-SymbolicAWEModels = {url = "https://github.com/OpenSourceAWE/SymbolicAWEModels.jl", rev = "ed70f6c6b0118ae339003c650933cb0f13c02e67"}
-
 [compat]
 AtmosphericModels = "0.3.8"
 HDF5 = "0.17.2"
@@ -54,7 +51,7 @@ Parameters = "0.12, 0.13"
 Printf = "1.11.0"
 REPL = "1"
 StaticArrays = "1.9.18"
-SymbolicAWEModels = "0.21"
+SymbolicAWEModels = "0.21.1"
 SymbolicIndexingInterface = "0.3.55"
 VortexStepMethod = "6"
 YAML = "0.4.16"
