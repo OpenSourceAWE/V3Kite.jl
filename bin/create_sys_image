@@ -40,6 +40,7 @@ done
 # Determine the Julia major version from the argument or the default installation
 if [[ -n "$julia_channel_arg" ]]; then
     julia_major="${julia_channel_arg#+}"
+    julia_major="${julia_major%%[+~]*}"  # a channel such as 1.14+opt has the version 1.14
 else
     julia_major=$(julia --version | cut -d' ' -f3 | cut -d'.' -f1,2)
 fi
