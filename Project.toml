@@ -39,6 +39,9 @@ GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 [extensions]
 V3KiteMakieExt = "GLMakie"
 
+[sources]
+SymbolicAWEModels = {url = "https://github.com/OpenSourceAWE/SymbolicAWEModels.jl", rev = "8369a2a58e72502829d245c88836726dea2c4f43"}
+
 [compat]
 AtmosphericModels = "0.3.8"
 HDF5 = "0.17.2"

@@ -95,6 +95,13 @@ Base.@kwdef mutable struct V3SettleConfig
     course_correction_mode::Symbol = :course
 
     fix_sphere_idxs::Vector{Int} = Int[]
+
+    """
+    Wind mode of the returned model; settling itself always runs on `ProfileWind()`,
+    so the settled state does not depend on it. [`init`](@ref) sets `TurbulentWind()`
+    when the run is turbulent.
+    """
+    wind_mode::SymbolicAWEModels.WindMode = SymbolicAWEModels.ProfileWind()
 end
 
 """
@@ -733,7 +740,7 @@ function settle_wing(config::V3SettleConfig, init_row;
     if !settle_failed && isfile(dest_struc)
         @info "Loading settled state" dest_struc
         candidate, _ = build_settling_struct(config;
-            data_path, source_struc, source_aero)
+            data_path, source_struc, source_aero, wind_mode = config.wind_mode)
         apply_settled_state!(candidate, config, dest_struc) &&
             (sys = candidate)
     end
@@ -760,7 +767,7 @@ function settle_wing(config::V3SettleConfig, init_row;
         sys = load_sys_struct_from_yaml(source_struc;
             system_name=v3_model_name(config.kite_set), set,
             dynamics_type=config.kite_set.wing_type, vsm_set,
-            aero_mode=resolve_aero_mode(config.kite_set))
+            aero_mode=resolve_aero_mode(config.kite_set), wind_mode=config.wind_mode)
         sam = SymbolicAWEModel(set, sys; backend = config.kite_set.backend)
         place_at_tether_length!(sys, set.l_tether)
         with_model_cache(cache_path) do
@@ -774,20 +781,22 @@ function settle_wing(config::V3SettleConfig, init_row;
 end
 
 """
-    build_settling_struct(config; data_path, source_struc, source_aero)
+    build_settling_struct(config; data_path, source_struc, source_aero,
+                          wind_mode=ProfileWind())
 
 Build the settling `SystemStructure` from the source YAML: settings, VSM, the
-structure itself, the resolved KCU mass, the kite's material and the starting
-damping. Returns `(sys, set)`. Shared by [`setup_settling_model`](@ref) and the
-settled-state cache, which rebuilds the same structure before restoring a state
-onto it.
+structure itself with the given `wind_mode`, the resolved KCU mass, the kite's
+material and the starting damping. Returns `(sys, set)`. Shared by
+[`setup_settling_model`](@ref) and the settled-state cache, which rebuilds the same
+structure before restoring a state onto it.
 
 The material goes on here and not only in [`create_v3_model`](@ref) because a
 structure settled on the YAML's bridle stiffness is not an equilibrium of the one
 the run flies.
 """
 function build_settling_struct(config::V3SettleConfig;
-        data_path, source_struc, source_aero)
+        data_path, source_struc, source_aero,
+        wind_mode = SymbolicAWEModels.ProfileWind())
     set = Settings(project_path(config.project; data_path))
     set.g_earth = config.g_earth
     set.l_tether = config.tether_length
@@ -801,7 +810,7 @@ function build_settling_struct(config::V3SettleConfig;
     sys = load_sys_struct_from_yaml(source_struc;
         system_name=v3_model_name(config.kite_set), set,
         dynamics_type=config.kite_set.wing_type, vsm_set,
-        aero_mode=resolve_aero_mode(config.kite_set))
+        aero_mode=resolve_aero_mode(config.kite_set), wind_mode)
 
     # Explicit `config.kcu_mass` (used by parameter sweeps) takes priority;
     # otherwise fall back to the `kcu_mass` field of the active settings YAML

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (paper/turbulence, from v2.0.0)
+
+### Changed
+
+- A turbulent run (`use_turbulence > 0`) flies on SymbolicAWEModels' `TurbulentWind()`:
+  every point and wing samples the wind field at its own position at the start of each
+  step, instead of `apply_turbulence!` applying the wind at the first wing to the whole
+  kite. Settling still runs on `ProfileWind()`, so the settled states are those of
+  v2.0.0, and a run without turbulence is unchanged. `V3SettleConfig` gains `wind_mode`,
+  `build_settling_struct` a `wind_mode` keyword.
+- SymbolicAWEModels is sourced from commit `8369a2a5` of its `paper/turbulence` branch
+  (v0.20.0 plus `TurbulentWind`).
+
 ## V3Kite v2.0.0 2026-10-19
 
 ### Added

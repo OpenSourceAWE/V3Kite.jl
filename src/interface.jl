@@ -516,8 +516,12 @@ function init(v_wind_gnd, l_tether;
     isnothing(remake_model) && (remake_model = kite_set.remake_model)
     isnothing(remake_settled_state) &&
         (remake_settled_state = kite_set.remake_settled_state)
+    turb = something(use_turbulence, get_default_turbulence(data_path), Some(nothing))
+    turb_level = turb isa Real ? turb : Settings(system_path).use_turbulence
     settle_config = V3SettleConfig(
         project = system_yaml,
+        wind_mode = turb_level > 0 ? SymbolicAWEModels.TurbulentWind() :
+                                     SymbolicAWEModels.ProfileWind(),
         kite_set = kite_set,
         v_wind = v_wind_gnd,
         tether_length = l_tether,
@@ -555,7 +559,6 @@ function init(v_wind_gnd, l_tether;
     set.wind_vec = wind_vec
     set.cs_4p = 1.0
 
-    turb = something(use_turbulence, get_default_turbulence(data_path), Some(nothing))
     turb isa Real && (set.use_turbulence = turb)
 
     sam.am.set = set
@@ -591,7 +594,8 @@ end
 Overwrite `s.set.wind_vec` with the turbulent wind sampled at the first wing, and return
 `true` if it did; [`step!`](@ref) calls this immediately before the integration step and
 must restore `s.wind_vec_mean` afterwards. Returns `false` without touching anything when
-turbulence is off or the mean wind has no horizontal component.
+turbulence is off, the mean wind has no horizontal component, or the model is built on
+`TurbulentWind()`, whose `next_step!` samples the field at every point and wing itself.
 
 `set.wind_vec` is the per-step wind hook that reaches the whole system: it becomes an MTK
 parameter `next_step!` re-syncs every step, and the point apparent wind is built from it.
@@ -606,6 +610,7 @@ inside the implicit solve.
 """
 function apply_turbulence!(s::V3KITE)
     s.set.use_turbulence > 0 || return false
+    s.sys.wind_mode isa SymbolicAWEModels.TurbulentWind && return false
     ud = upwind_dir(s.wind_vec_mean)
     isfinite(ud) || return false
     pos = s.sys.wings[1].pos_w

@@ -77,6 +77,25 @@ try
                 @test norm(s.wind_vec_mean) ≈ V_WIND
             end
         end
+
+        @testset "per-point turbulence" begin
+            s = init(V_WIND, L_TETHER; depower_setpoint = DEPOWER, sim_time = 5.0,
+                     system_yaml = PROJECT, aero_mode = AeroDirect(),
+                     use_turbulence = 0.5)
+            @test s.sys.wind_mode isa V3Kite.SymbolicAWEModels.TurbulentWind
+            if isnothing(s.am.wf)
+                @info "Skipping per-point turbulence test: no wind field loaded"
+            else
+                l0 = unstretched_length(s)
+                lhc = length_hold_controller(s)
+                for _ in 1:N_STEPS
+                    step!(s; rel_depower = DEPOWER, set_torque = hold_torque!(lhc, s, l0))
+                end
+                @test s.set.wind_vec ≈ s.wind_vec_mean
+                winds = [point.wind_vec for point in s.sys.points]
+                @test maximum(norm(w - winds[1]) for w in winds) > 0.01
+            end
+        end
     end
 finally
     set_data_path(_old_data_path)
